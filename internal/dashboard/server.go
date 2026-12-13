@@ -84,6 +84,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/prefs", s.auth(s.prefs))
 	mux.HandleFunc("GET /api/logs", s.auth(s.logs))
 	mux.HandleFunc("GET /api/extensions", s.auth(s.extensions))
+	mux.HandleFunc("GET /api/remotes", s.auth(s.remotes))
+	mux.HandleFunc("POST /api/remotes/sync", s.auth(s.remoteSync))
+	mux.HandleFunc("POST /api/remotes/{id}/test", s.auth(s.remoteTest))
+	mux.HandleFunc("PUT /api/remotes/{id}/secret", s.auth(s.remoteSecret))
+	mux.HandleFunc("DELETE /api/remotes/{id}/secret", s.auth(s.remoteSecret))
 	return securityHeaders(mux)
 }
 
@@ -220,7 +225,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if p, _, err := quiet.Resolve(); err == nil {
 		primaryID = p.ID
 	}
-	var views []browserView
+	views := []browserView{}
 	for _, bc := range s.cfg.Browsers {
 		v := browserView{ID: bc.ID, Priority: bc.Priority, Enabled: bc.Enabled, Primary: bc.ID == primaryID}
 		if k, ok := browser.KindByID(bc.ID); ok {
@@ -235,7 +240,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		}
 		views = append(views, v)
 	}
-	var detected []string
+	detected := []string{}
 	for _, b := range browser.Detect() {
 		detected = append(detected, b.ID)
 	}

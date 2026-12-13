@@ -47,6 +47,31 @@ type State struct {
 	Fingerprints  map[string]map[string]string `json:"fingerprints,omitempty"`
 	Browsers      map[string]*BrowserStatus    `json:"browsers,omitempty"`
 	PrefProposals int                          `json:"prefProposals,omitempty"`
+	Remotes       map[string]*RemoteStatus     `json:"remotes,omitempty"`
+}
+
+// RemoteStatus is the last known sync status of one remote source.
+type RemoteStatus struct {
+	LastSync time.Time `json:"lastSync,omitempty"`
+	Status   string    `json:"status,omitempty"` // ok, error
+	Message  string    `json:"message,omitempty"`
+	// Hash of the last pulled content, to tell whether the service changed.
+	Hash   string `json:"hash,omitempty"`
+	Pulled int    `json:"pulled,omitempty"` // bookmarks in the last pull
+	Pushed int    `json:"pushed,omitempty"` // bookmarks added in the last push
+}
+
+// Remote returns (creating) the status entry for a remote id.
+func (st *State) Remote(id string) *RemoteStatus {
+	if st.Remotes == nil {
+		st.Remotes = map[string]*RemoteStatus{}
+	}
+	r := st.Remotes[id]
+	if r == nil {
+		r = &RemoteStatus{}
+		st.Remotes[id] = r
+	}
+	return r
 }
 
 // Store reads and writes state files in a directory.

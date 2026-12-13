@@ -35,6 +35,7 @@ type Config struct {
 	Prefs      Prefs           `toml:"prefs"`
 	Extensions Extensions      `toml:"extensions"`
 	Browsers   []BrowserConfig `toml:"browser"`
+	Remotes    []Remote        `toml:"remote"`
 
 	// path is where the config was loaded from (not serialized).
 	path string
@@ -223,6 +224,7 @@ const (
 	EnvMaintenanceWindow = "FERRY_MAINTENANCE_WINDOW"
 	EnvLogLevel          = "FERRY_LOG_LEVEL"
 	EnvStateDir          = "FERRY_STATE_DIR"
+	EnvRemotes           = "FERRY_REMOTES"
 )
 
 // ApplyEnv overlays FERRY_* environment variables onto the config.
@@ -264,6 +266,16 @@ func (c *Config) ApplyEnv() error {
 	str(EnvBrowserPrefs, &c.Prefs.MappingFile)
 	boolean(EnvPrefs, &c.Prefs.Enabled)
 	boolean(EnvExtensions, &c.Extensions.Enabled)
+	if v := os.Getenv(EnvRemotes); v != "" {
+		on, err := ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", EnvRemotes, err))
+		} else if !on {
+			for i := range c.Remotes {
+				c.Remotes[i].Enabled = false
+			}
+		}
+	}
 	if v := os.Getenv(EnvPriority); v != "" {
 		p, err := strconv.Atoi(v)
 		if err != nil {
@@ -342,6 +354,17 @@ func (c *Config) Validate() error {
 		if b.Priority < 0 || b.Priority > 100 {
 			errs = append(errs, fmt.Errorf("browser %q: priority %d out of range 0-100", b.ID, b.Priority))
 		}
+	}
+	rseen := map[string]bool{}
+	for i := range c.Remotes {
+		r := &c.Remotes[i]
+		if err := r.normalize(); err != nil {
+			errs = append(errs, err)
+		}
+		if rseen[r.ID] {
+			errs = append(errs, fmt.Errorf("remote %q configured twice", r.ID))
+		}
+		rseen[r.ID] = true
 	}
 	if _, err := ParseWindow(c.Schedule.MaintenanceWindow); err != nil {
 		errs = append(errs, err)

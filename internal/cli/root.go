@@ -87,7 +87,7 @@ Run without arguments the first time to set things up.`,
 	root.AddCommand(
 		a.initCmd(), a.statusCmd(), a.browsersCmd(), a.checkCmd(), a.syncCmd(), a.runCmd(),
 		a.exportCmd(), a.cookiesCmd(), a.prefsCmd(), a.extensionsCmd(), a.configCmd(),
-		a.serviceCmd(), a.dashboardCmd(), a.versionCmd(),
+		a.remoteCmd(), a.serviceCmd(), a.dashboardCmd(), a.versionCmd(),
 	)
 	return root
 }

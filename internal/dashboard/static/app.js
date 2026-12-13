@@ -70,7 +70,7 @@ function setPath(o, p, v) { const ks = p.split("."); const last = ks.pop(); ks.r
 
 // ---------- routing ----------
 const TITLES = { home: "Dashboard", browsers: "Browsers", bookmarks: "Bookmarks", cookies: "Cookies", prefs: "Browser settings",
-  extensions: "Extensions", schedule: "Schedule", activity: "Activity log", settings: "All settings" };
+  extensions: "Extensions", remotes: "Online sources", schedule: "Schedule", activity: "Activity log", settings: "All settings" };
 function route() {
   let r = location.hash.replace(/^#\/?/, "") || "home";
   if (!TITLES[r]) r = "home";
@@ -82,6 +82,7 @@ function route() {
   $("#side").classList.remove("open");
   $("#menuBtn").setAttribute("aria-expanded", "false");
   if (r === "extensions") loadExtensions();
+  if (r === "remotes") loadRemotes();
   if (r === "prefs" || r === "settings") loadPrefs();
   renderLogs();
 }
@@ -89,11 +90,13 @@ function route() {
 // ---------- data ----------
 async function load() {
   [status, cfg] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/config")]);
+  cfg.Browsers ||= []; cfg.Remotes ||= [];
   render();
 }
 async function saveConfig(msg) {
   try {
     cfg = await api("PUT", "/api/config", cfg);
+    cfg.Browsers ||= []; cfg.Remotes ||= [];
     toast(msg || "Saved");
     $$("[data-manual] [data-dirty]").forEach(el => delete el.dataset.dirty);
     status = await api("GET", "/api/status");
@@ -302,6 +305,135 @@ async function loadExtensions() {
   } catch (e) { el.innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
 }
 
+// ---------- online sources (remotes) ----------
+let remotes = [], editingRemote = null;
+const REMOTE_TYPES = { linkding: "linkding", nextcloud: "Nextcloud Bookmarks", karakeep: "Karakeep", linkwarden: "Linkwarden", xbel: "Floccus XBEL (WebDAV)" };
+const DIRS = { pull: "Pull", push: "Push", both: "Pull + push" };
+
+async function loadRemotes() {
+  try {
+    remotes = (await api("GET", "/api/remotes")).remotes || [];
+    renderRemotes();
+  } catch (e) { $("#remoteRows").innerHTML = `<tr><td colspan="7" class="muted">${esc(e.message)}</td></tr>`; }
+}
+function renderRemotes() {
+  $("#remoteRows").innerHTML = remotes.map(r => {
+    const st = r.state || {};
+    const cred = r.credential === "missing"
+      ? `<span class="pill pending" title="Set it below, or ${esc(r.envName)} in .env">${icon("exclamation-triangle")}missing</span>`
+      : `<span class="pill ok">${icon("lock-closed")}${esc(r.credential)}</span>`;
+    const counts = [st.pulled ? `${st.pulled} pulled` : "", st.pushed ? `${st.pushed} pushed` : ""].filter(Boolean).join(", ");
+    return `<tr>
+      <td><b>${esc(r.ID)}</b> <span class="muted">${esc(REMOTE_TYPES[r.Type] || r.Type)}</span><div class="path">${esc(r.URL)}</div></td>
+      <td>${esc(DIRS[r.Direction] || r.Direction)}${r.Direction !== "push" ? `<div class="muted">into “${esc(r.folderName)}”</div>` : ""}</td>
+      <td><input type="checkbox" ${r.Enabled ? "checked" : ""} data-remote-enable="${esc(r.ID)}" aria-label="Enabled"></td>
+      <td>${cred}</td>
+      <td>${statusPill({ status: st.status, message: st.message })}${counts ? `<div class="muted">${esc(counts)}</div>` : ""}</td>
+      <td class="muted">${when(st.lastSync)}</td>
+      <td class="nowrap">
+        <button class="icon-btn" type="button" data-remote-act="test" data-id="${esc(r.ID)}" title="Test connection" aria-label="Test">${icon("lightning-bolt")}</button>
+        <button class="icon-btn" type="button" data-remote-act="sync" data-id="${esc(r.ID)}" title="Sync this source now" aria-label="Sync">${icon("update")}</button>
+        <button class="icon-btn" type="button" data-remote-act="edit" data-id="${esc(r.ID)}" title="Edit" aria-label="Edit">${icon("gear")}</button>
+        <button class="icon-btn danger" type="button" data-remote-act="remove" data-id="${esc(r.ID)}" title="Remove" aria-label="Remove">${icon("trash")}</button>
+      </td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="muted">No sources yet. Add one below.</td></tr>`;
+}
+function remoteFormTypeChanged() {
+  const t = $("#remoteForm").Type.value;
+  $$("#remoteForm [data-for]").forEach(el => (el.hidden = !el.dataset.for.split(" ").includes(t)));
+  $("#remoteForm").URL.placeholder = t === "xbel" ? "https://dav.example.org/bookmarks.xbel" : "https://links.example.org";
+}
+function editRemote(id) {
+  const f = $("#remoteForm"), r = cfg.Remotes.find(x => x.ID === id);
+  if (!r) return;
+  editingRemote = id;
+  for (const k of ["ID", "Type", "URL", "Username", "Direction", "Folder", "Target"]) f[k].value = r[k] || "";
+  f.Tags.value = (r.Tags || []).join(", ");
+  f.Enabled.checked = !!r.Enabled;
+  f.ID.readOnly = true;
+  f.secret.value = "";
+  f.secret.placeholder = "leave empty to keep the stored one";
+  $("#remoteFormTitle").textContent = "Edit " + id;
+  $("#remoteSubmit").textContent = "Save changes";
+  $("#remoteCancel").hidden = false;
+  remoteFormTypeChanged();
+  f.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function resetRemoteForm() {
+  const f = $("#remoteForm");
+  f.reset();
+  editingRemote = null;
+  f.ID.readOnly = false;
+  f.secret.placeholder = "stored in the system keyring";
+  $("#remoteFormTitle").textContent = "Add a source";
+  $("#remoteSubmit").textContent = "Add source";
+  $("#remoteCancel").hidden = true;
+  remoteFormTypeChanged();
+}
+async function submitRemote(e) {
+  e.preventDefault();
+  const f = e.target;
+  const r = {
+    ID: f.ID.value.trim(), Type: f.Type.value, URL: f.URL.value.trim(), Enabled: f.Enabled.checked,
+    Username: f.Username.value.trim(), Direction: f.Direction.value, Folder: f.Folder.value.trim(), Target: f.Target.value.trim(),
+    Tags: f.Tags.value.split(",").map(s => s.trim()).filter(Boolean),
+  };
+  const prev = JSON.parse(JSON.stringify(cfg.Remotes || []));
+  cfg.Remotes = cfg.Remotes || [];
+  const i = cfg.Remotes.findIndex(x => x.ID === (editingRemote || r.ID));
+  if (!editingRemote && i >= 0) { toast(`A source named “${r.ID}” already exists`, true); return; }
+  if (i >= 0) cfg.Remotes[i] = r; else cfg.Remotes.push(r);
+  try {
+    cfg = await api("PUT", "/api/config", cfg);
+    cfg.Browsers ||= []; cfg.Remotes ||= [];
+  } catch (err) { cfg.Remotes = prev; toast("Error: " + err.message, true); return; }
+  const secret = f.secret.value;
+  f.secret.value = "";
+  if (secret) {
+    try { await api("PUT", `/api/remotes/${encodeURIComponent(r.ID)}/secret`, { secret }); }
+    catch (err) { toast(`Saved ${r.ID}, but the token was not stored: ${err.message}`, true); resetRemoteForm(); loadRemotes(); return; }
+  }
+  toast(editingRemote ? `Saved ${r.ID}` : `Added ${r.ID}. Use the lightning button to test it.`);
+  resetRemoteForm();
+  loadRemotes();
+}
+async function remoteAction(btn) {
+  const id = btn.dataset.id, act = btn.dataset.remoteAct;
+  if (act === "edit") return editRemote(id);
+  if (act === "remove") {
+    cfg.Remotes = cfg.Remotes.filter(x => x.ID !== id);
+    try {
+      cfg = await api("PUT", "/api/config", cfg);
+      cfg.Browsers ||= []; cfg.Remotes ||= [];
+      await api("DELETE", `/api/remotes/${encodeURIComponent(id)}/secret`).catch(() => {});
+      toast(`Removed ${id}. Its folder stays in your browsers until you delete it.`);
+    } catch (e) { toast("Error: " + e.message, true); }
+    if (editingRemote === id) resetRemoteForm();
+    return loadRemotes();
+  }
+  btn.disabled = true; btn.classList.add("busy");
+  try {
+    if (act === "test") {
+      const r = await api("POST", `/api/remotes/${encodeURIComponent(id)}/test`);
+      toast(r.ok ? `${id}: connected` : `${id}: ${r.error}`, !r.ok);
+    } else if (act === "sync") {
+      await runRemoteSync(id);
+    }
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; btn.classList.remove("busy"); }
+}
+async function runRemoteSync(id) {
+  toast(id ? `Syncing ${id}…` : "Syncing online sources…");
+  const r = await api("POST", "/api/remotes/sync" + (id ? "?id=" + encodeURIComponent(id) : ""));
+  lastRun = { dry: false, report: r.report || {}, error: r.error, at: new Date() };
+  const n = (lastRun.report.Actions || []).length;
+  toast((n ? `${n} action${n === 1 ? "" : "s"}` : "Nothing to do") + (r.error ? "\nErrors: " + r.error : ""), !!r.error);
+  await Promise.all([loadRemotes(), load()]);
+}
+$("#remoteForm").addEventListener("submit", submitRemote);
+$("#remoteForm").Type.addEventListener("change", remoteFormTypeChanged);
+remoteFormTypeChanged();
+
 // ---------- log ----------
 function renderLogs() {
   $$("[data-log]").forEach(el => {
@@ -363,8 +495,12 @@ document.addEventListener("click", e => {
     else if (a === "add-browser") addBrowser(act);
     else if (a === "import") $("#importFile").click();
     else if (a === "prefs") withBusy(act, loadPrefs);
+    else if (a === "remote-sync-all") withBusy(act, () => runRemoteSync("").catch(e => toast(e.message, true)));
+    else if (a === "remote-cancel") resetRemoteForm();
     return;
   }
+  const ra = e.target.closest("[data-remote-act]");
+  if (ra) { remoteAction(ra); return; }
   const rm = e.target.closest("[data-remove]");
   if (rm) {
     const i = +rm.dataset.remove, id = cfg.Browsers[i].ID;
@@ -376,6 +512,12 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const el = e.target;
+  if (el.closest("#remoteForm")) return;
+  if (el.dataset.remoteEnable !== undefined) {
+    const r = cfg.Remotes.find(x => x.ID === el.dataset.remoteEnable);
+    if (r) { r.Enabled = el.checked; saveConfig(`${r.ID} ${el.checked ? "enabled" : "disabled"}`).then(loadRemotes); }
+    return;
+  }
   if (el.dataset.bi !== undefined) {
     cfg.Browsers[+el.dataset.bi][el.dataset.bf] = el.type === "checkbox" ? el.checked : +el.value;
     saveConfig();

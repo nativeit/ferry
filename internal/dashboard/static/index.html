@@ -25,6 +25,7 @@
       <a href="#/cookies" data-route="cookies"><svg class="i"><use href="/static/icons.svg#cookie"/></svg>Cookies</a>
       <a href="#/prefs" data-route="prefs"><svg class="i"><use href="/static/icons.svg#mixer-horizontal"/></svg>Browser settings</a>
       <a href="#/extensions" data-route="extensions"><svg class="i"><use href="/static/icons.svg#component-1"/></svg>Extensions</a>
+      <a href="#/remotes" data-route="remotes"><svg class="i"><use href="/static/icons.svg#layers"/></svg>Online sources</a>
       <a href="#/schedule" data-route="schedule"><svg class="i"><use href="/static/icons.svg#clock"/></svg>Schedule</a>
       <a href="#/activity" data-route="activity"><svg class="i"><use href="/static/icons.svg#activity-log"/></svg>Activity log</a>
       <div class="nav-label">Configure</div>
@@ -142,6 +143,47 @@
         <label class="switch-row"><span><b>Match extensions</b><small>Off by default.</small></span><input type="checkbox" class="switch" data-cfg="Extensions.Enabled"></label>
       </div>
       <div id="extList" class="ext-grid"><p class="muted">Loading…</p></div>
+    </section>
+
+    <!-- Online sources -->
+    <section class="view" data-view="remotes" hidden>
+      <p class="lead">Connect self-hosted bookmark services. <b>Pull</b> brings a service's bookmarks into every browser, in a folder of its own. <b>Push</b> adds your primary browser's bookmarks to the service. Ferry only ever adds to a service; it never deletes or edits anything there.</p>
+      <div class="card">
+        <div class="section-head tight"><h3>Sources</h3>
+          <button class="btn ghost sm" type="button" data-act="remote-sync-all"><svg class="i"><use href="/static/icons.svg#update"/></svg>Sync all now</button></div>
+        <table class="tbl">
+          <thead><tr><th>Source</th><th>Direction</th><th>Enabled</th><th>Credential</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+          <tbody id="remoteRows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <form class="card" id="remoteForm" autocomplete="off">
+        <h3 id="remoteFormTitle">Add a source</h3>
+        <label class="row"><span>Name (id)</span><input type="text" name="ID" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="home-links"></label>
+        <label class="row"><span>Service</span><select name="Type">
+          <option value="linkding">linkding</option>
+          <option value="nextcloud">Nextcloud Bookmarks (also Floccus' Nextcloud mode)</option>
+          <option value="karakeep">Karakeep (Hoarder)</option>
+          <option value="linkwarden">Linkwarden</option>
+          <option value="xbel">Floccus XBEL file on WebDAV</option>
+        </select></label>
+        <label class="row"><span>URL</span><input type="url" name="URL" required placeholder="https://links.example.org"></label>
+        <label class="row" data-for="nextcloud xbel"><span>Username</span><input type="text" name="Username" placeholder="for Nextcloud / WebDAV"></label>
+        <label class="row"><span>Direction</span><select name="Direction">
+          <option value="pull">Pull: service → browsers</option>
+          <option value="push">Push: primary browser → service</option>
+          <option value="both">Both</option>
+        </select></label>
+        <label class="row"><span>Browser folder</span><input type="text" name="Folder" placeholder="From {remote}"></label>
+        <label class="row" data-for="nextcloud linkwarden"><span>Push into (on service)</span><input type="text" name="Target" placeholder="Ferry"></label>
+        <label class="row" data-for="linkding karakeep linkwarden"><span>Push tags</span><input type="text" name="Tags" placeholder="ferry, from-browser"></label>
+        <label class="row"><span>Token or app password</span><input type="password" name="secret" autocomplete="new-password" placeholder="stored in the system keyring"></label>
+        <label class="switch-row"><span><b>Enabled</b></span><input type="checkbox" class="switch" name="Enabled" checked></label>
+        <p class="muted" id="remoteHint">The token is kept in your system keyring, never in the .conf file. You can also set it in <code>.env</code>.</p>
+        <div class="actions">
+          <button class="btn" type="submit"><svg class="i"><use href="/static/icons.svg#check"/></svg><span id="remoteSubmit">Add source</span></button>
+          <button class="btn ghost" type="button" data-act="remote-cancel" hidden id="remoteCancel">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <!-- Schedule -->

@@ -213,10 +213,10 @@ h3.mt { margin-top: 18px; }
 /* Forms */
 label.row { display: flex; gap: 12px; align-items: center; margin: 10px 0; }
 label.row > span { min-width: 180px; color: var(--color-text-muted); }
-input[type=text], input[type=number], select { font: inherit; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 7px; padding: 6px 9px; }
-input[type=text] { flex: 1; min-width: 0; }
+input[type=text], input[type=url], input[type=password], input[type=number], select { font: inherit; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 7px; padding: 6px 9px; }
+input[type=text], input[type=url], input[type=password] { flex: 1; min-width: 0; }
 input[type=number] { width: 72px; }
-input[type=text]:focus, input[type=number]:focus, select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px var(--color-primary-soft); }
+input[type=text]:focus, input[type=url]:focus, input[type=password]:focus, input[type=number]:focus, select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px var(--color-primary-soft); }
 input[type=checkbox]:not(.switch) { accent-color: var(--color-primary); width: 16px; height: 16px; }
 
 /* Tables */
@@ -275,3 +275,8 @@ input[type=checkbox]:not(.switch) { accent-color: var(--color-primary); width: 1
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Online sources */
+.tbl td.nowrap { white-space: nowrap; }
+.tbl div.path { font-size: 12px; color: var(--color-text-muted); overflow-wrap: anywhere; max-width: 280px; }
+#remoteForm input[readonly] { opacity: .7; }

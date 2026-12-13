@@ -14,6 +14,13 @@ below are planned on top of that core.
 - [x] Extensions: list and match by name, store search links for missing ones
 - [x] Lightweight service: systemd user timers for the login/hourly change check and the maintenance window
 - [x] Local web dashboard
+- [x] Online bookmark services ("remote sources", `ferry remote`): linkding, Nextcloud Bookmarks
+      (also Floccus' Nextcloud modes), Karakeep (Hoarder), Linkwarden, Floccus XBEL files on WebDAV.
+      Pull into a browser folder, additive push from the primary; credentials in the keyring or `.env`
+- [ ] More remote sources: Shiori, Wallabag (read-it-later), xBrowserSync (needs its client-side
+      encryption), Floccus encrypted XBEL, Floccus Google Drive / Git backends
+- [ ] Remote sources in full-sync mode as merge participants (with deletions), not only as folders
+- [ ] Keyring backends for macOS (Keychain) and Windows (Credential Manager); env vars work everywhere
 - [ ] KWallet support for Chromium cookie keys on KDE
 - [ ] Bookmark separators and Firefox keywords/tags
 - [ ] Per-site preferences (zoom, permissions) translation

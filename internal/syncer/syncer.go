@@ -135,12 +135,17 @@ type Options struct {
 	Bookmarks bool
 	Cookies   bool
 	Prefs     bool
+	// Remotes pulls from and pushes to the enabled remote sources.
+	Remotes bool
+	// RemoteIDs limits remote work to these ids (empty means all enabled).
+	RemoteIDs []string
 	DryRun    bool
 }
 
 // DefaultOptions follows the config.
 func (e *Engine) DefaultOptions() Options {
-	return Options{Bookmarks: e.Cfg.Bookmarks.Enabled, Cookies: e.Cfg.Cookies.Enabled, Prefs: e.Cfg.Prefs.Enabled}
+	return Options{Bookmarks: e.Cfg.Bookmarks.Enabled, Cookies: e.Cfg.Cookies.Enabled, Prefs: e.Cfg.Prefs.Enabled,
+		Remotes: len(e.Cfg.EnabledRemotes()) > 0}
 }
 
 // Report summarizes a sync.
@@ -168,6 +173,11 @@ func (e *Engine) Scheduled() (*Report, bool, error) {
 		changed, err := e.Check()
 		if err != nil {
 			return nil, false, err
+		}
+		// Remote sources are only checked here, once per window, so the
+		// hourly check never touches the network.
+		if !changed && e.RemotesChanged() {
+			changed = true
 		}
 		if !changed {
 			e.Log.Info("no changes since last sync; skipping maintenance window")
@@ -211,6 +221,9 @@ func (e *Engine) Sync(opts Options) (*Report, error) {
 		} else {
 			e.syncBookmarksImport(r, st, primary, targets, running, opts.DryRun)
 		}
+	}
+	if opts.Remotes {
+		e.syncRemotes(r, st, primary, targets, running, opts)
 	}
 	if opts.Cookies {
 		e.syncCookies(r, st, targets, running, opts.DryRun)

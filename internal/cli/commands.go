@@ -162,15 +162,18 @@ func (a *app) printReport(r *syncer.Report, dry bool) {
 }
 
 func (a *app) syncCmd() *cobra.Command {
-	var bm, ck, pr, dry bool
+	var bm, ck, pr, rm, noRm, dry bool
 	cmd := &cobra.Command{
 		Use:   "sync",
 		Short: "Sync now (everything enabled in the config, or only the parts you name)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			e := a.engine()
 			opts := e.DefaultOptions()
-			if bm || ck || pr {
-				opts = syncer.Options{Bookmarks: bm, Cookies: ck, Prefs: pr}
+			if bm || ck || pr || rm {
+				opts = syncer.Options{Bookmarks: bm, Cookies: ck, Prefs: pr, Remotes: rm}
+			}
+			if noRm {
+				opts.Remotes = false
 			}
 			opts.DryRun = dry
 			r, err := e.Sync(opts)
@@ -181,6 +184,8 @@ func (a *app) syncCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&bm, "bookmarks", false, "sync bookmarks only (combine with others)")
 	cmd.Flags().BoolVar(&ck, "cookies", false, "sync cookies (needs domains/whitelist)")
 	cmd.Flags().BoolVar(&pr, "prefs", false, "compare settings")
+	cmd.Flags().BoolVar(&rm, "remotes", false, "pull from / push to online bookmark services (see `ferry remote`)")
+	cmd.Flags().BoolVar(&noRm, "no-remotes", false, "skip online bookmark services this time")
 	cmd.Flags().BoolVarP(&dry, "dry-run", "n", false, "show what would change without writing")
 	return cmd
 }
