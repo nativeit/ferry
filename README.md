@@ -9,6 +9,10 @@ only when something changed.
 > Status: early development (v0.x). Linux first; Windows and macOS are on the
 > [roadmap](ROADMAP.md). The original spec is in [IDEA.md](IDEA.md).
 
+<p align="center">
+  <img src="docs/images/dashboard-dark.png" alt="The Ferry dashboard home screen in dark mode: sync status, browser cards for Brave, Google Chrome and Firefox, and toggles for what Ferry syncs" width="900">
+</p>
+
 ## Features
 
 | Area | Default | What it does |
@@ -41,6 +45,25 @@ make build              # -> ./bin/ferry (needs Go 1.26+), or: make docker-build
 On first run (no `.conf` found) Ferry walks you through choosing browsers, the
 primary browser, priorities, features and the maintenance window, saves
 everything to `$PWD/.conf`, and offers to install the background service.
+
+![First-run setup in the terminal: Ferry finds Brave, Chrome and Firefox, asks for priorities, features and a maintenance window, saves .conf and installs the service](docs/images/onboarding.gif)
+
+## Dashboard
+
+`ferry dashboard` opens a local web UI (127.0.0.1 only, token-protected). It
+follows your system's light or dark theme, or you can pick one.
+
+| Home (light) | Browsers |
+|---|---|
+| ![Dashboard home screen in light mode](docs/images/dashboard-light.png) | ![Browsers page with priorities, status and the primary browser](docs/images/browsers.png) |
+
+The **All settings** page keeps every option on one screen, with settings
+proposals and import/export of your preferences:
+
+![All settings page: browsers table, options form, status, settings proposals and log](docs/images/all-settings.png)
+
+The images above come from a sandbox with fake browser profiles; see
+[docs/images/README.md](docs/images/README.md) to regenerate them.
 
 ## Configuration
 
