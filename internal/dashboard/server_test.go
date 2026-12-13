@@ -7,6 +7,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -84,3 +85,53 @@ func TestListenLoopbackOnly(t *testing.T) {
 	}
 	ln.Close()
 }
+
+func TestStaticAssets(t *testing.T) {
+	dir := t.TempDir()
+	cfg := config.Default()
+	cfg.SetPath(filepath.Join(dir, ".conf"))
+	st, _ := state.Open(filepath.Join(dir, "state"))
+	s := New(cfg, st, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+
+	get := func(path string) (int, string, string) {
+		r, err := http.Get(ts.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		b, _ := io.ReadAll(r.Body)
+		return r.StatusCode, r.Header.Get("Content-Type"), string(b)
+	}
+	for path, ctype := range map[string]string{
+		"/static/app.js":              "text/javascript",
+		"/static/app.css":             "text/css",
+		"/static/icons.svg":           "image/svg+xml",
+		"/static/ferry-logo-dark.svg": "image/svg+xml",
+	} {
+		code, ct, _ := get(path)
+		if code != 200 || !strings.HasPrefix(ct, ctype) {
+			t.Errorf("%s: %d %q", path, code, ct)
+		}
+	}
+	// Every icon the page references must exist in the vendored sprite.
+	_, _, sprite := get("/static/icons.svg")
+	for _, page := range []string{"index.html", "app.js"} {
+		data, _ := static.ReadFile("static/" + page)
+		for _, m := range iconRef.FindAllStringSubmatch(string(data), -1) {
+			if !strings.Contains(sprite, `id="`+m[1]+`"`) {
+				t.Errorf("%s uses icon %q, which is not in icons.svg", page, m[1])
+			}
+		}
+	}
+	// The page template is only served with its token, through "/".
+	for _, path := range []string{"/static/index.html", "/static/", "/static/../server.go"} {
+		if code, _, body := get(path); code == 200 && strings.Contains(body, "{{TOKEN}}") {
+			t.Errorf("%s served the page template", path)
+		}
+	}
+}
+
+// iconRef matches icons.svg#name in HTML and icon("name") calls in JS.
+var iconRef = regexp.MustCompile(`(?:icons\.svg#|icon\(")([a-z0-9-]+)`)

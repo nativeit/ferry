@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"sync"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 
 	"code.dev.nativeit.net/nativeit/ferry/internal/browser"
 	"code.dev.nativeit.net/nativeit/ferry/internal/config"
+	"code.dev.nativeit.net/nativeit/ferry/internal/extensions"
 	"code.dev.nativeit.net/nativeit/ferry/internal/service"
 	"code.dev.nativeit.net/nativeit/ferry/internal/state"
 	"code.dev.nativeit.net/nativeit/ferry/internal/syncer"
@@ -67,6 +70,10 @@ func Listen(addr string) (net.Listener, error) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.index)
+	mux.HandleFunc("GET /static/", s.asset)
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/static/ferry-favicon.svg", http.StatusMovedPermanently)
+	})
 	mux.HandleFunc("GET /api/status", s.auth(s.status))
 	mux.HandleFunc("GET /api/config", s.auth(s.getConfig))
 	mux.HandleFunc("PUT /api/config", s.auth(s.putConfig))
@@ -76,6 +83,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/sync", s.auth(s.sync))
 	mux.HandleFunc("GET /api/prefs", s.auth(s.prefs))
 	mux.HandleFunc("GET /api/logs", s.auth(s.logs))
+	mux.HandleFunc("GET /api/extensions", s.auth(s.extensions))
 	return securityHeaders(mux)
 }
 
@@ -111,6 +119,40 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Write(bytes.Replace(data, []byte("{{TOKEN}}"), []byte(s.token), 1))
+}
+
+// asset serves the dashboard's static files (styles, script, icons, logo).
+// They hold nothing secret, so they need no token; index.html is only served
+// through index, which injects the token.
+func (s *Server) asset(w http.ResponseWriter, r *http.Request) {
+	name := path.Clean(r.URL.Path[len("/static/"):])
+	if name == "index.html" || name == "." {
+		http.NotFound(w, r)
+		return
+	}
+	data, err := fs.ReadFile(static, "static/"+name)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch path.Ext(name) {
+	case ".css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case ".js":
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	case ".svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+	case ".txt":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	}
+	// The files are embedded in the binary, so they only change with it.
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("ETag", `"`+version.Version+`"`)
+	if r.Header.Get("If-None-Match") == `"`+version.Version+`"` {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.Write(data)
 }
 
 func (s *Server) validToken(t string) bool {
@@ -172,7 +214,10 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	primaryID := ""
-	if p, _, err := s.engine().Resolve(); err == nil {
+	// The page polls this every few seconds: resolve quietly so missing
+	// browsers are not logged on every poll.
+	quiet := &syncer.Engine{Cfg: s.cfg, Store: s.store, Log: slog.New(slog.DiscardHandler)}
+	if p, _, err := quiet.Resolve(); err == nil {
 		primaryID = p.ID
 	}
 	var views []browserView
@@ -324,6 +369,52 @@ func (s *Server) prefs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, ps)
+}
+
+type extView struct {
+	ID         string                 `json:"id"`
+	Name       string                 `json:"name"`
+	Primary    bool                   `json:"primary"`
+	Extensions []extensions.Extension `json:"extensions"`
+	// Missing lists the primary browser's extensions this browser lacks,
+	// with a store search link for each.
+	Missing []extMissing `json:"missing,omitempty"`
+	Error   string       `json:"error,omitempty"`
+}
+
+type extMissing struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// extensions lists each found browser's extensions and what it is missing
+// compared to the primary. It only reads; installs stay manual.
+func (s *Server) extensions(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, all, err := s.engine().Resolve()
+	if err != nil {
+		httpErr(w, err, 500)
+		return
+	}
+	src, srcErr := extensions.List(p.Browser)
+	views := []extView{}
+	for _, t := range all {
+		v := extView{ID: t.ID, Name: t.Name, Primary: t.ID == p.ID}
+		es, err := extensions.List(t.Browser)
+		if err != nil {
+			v.Error = err.Error()
+		}
+		v.Extensions = es
+		if !v.Primary && err == nil && srcErr == nil {
+			_, missing := extensions.Match(src, es)
+			for _, m := range missing {
+				v.Missing = append(v.Missing, extMissing{Name: m.Name, URL: extensions.StoreSearchURL(t.Engine, m.Name)})
+			}
+		}
+		views = append(views, v)
+	}
+	writeJSON(w, views)
 }
 
 // logs streams the log file as server-sent events: the last 200 lines, then

@@ -79,6 +79,37 @@ only 1.95:1 by luminance, but the two are near-complementary hues and the sail
 also contrasts with the sailcloth hull, so the shape holds up for common colour
 vision deficiencies and in greyscale via the mono variants.
 
+### Browser colours
+
+Each browser gets its own colour in the dashboard (card stripe, monogram,
+swatches). They echo each browser's own identity without copying its logo,
+and every value meets AA (4.5:1) as text on both the surface and the
+background of its theme. Light values carry white text; dark values carry
+Night Water text. The same values are in `palette.json` under `browsers`.
+
+| Browser | Light | On white / bg | Dark | On surface / bg |
+|---------|-------|---------------|------|-----------------|
+| Firefox | `#7E22CE` | 7.0 / 6.2 | `#D8B4FE` | 7.8 / 9.6 |
+| LibreWolf | `#3949AB` | 7.7 / 6.9 | `#A5B4FC` | 7.0 / 8.5 |
+| Google Chrome | `#92600A` | 5.4 / 4.8 | `#FDE047` | 10.5 / 12.8 |
+| Chromium | `#0369A1` | 5.9 / 5.3 | `#7DD3FC` | 8.3 / 10.1 |
+| Brave | `#9A3412` | 7.3 / 6.5 | `#FDBA74` | 8.2 / 10.0 |
+| Microsoft Edge | `#047857` | 5.5 / 4.9 | `#6EE7B7` | 9.1 / 11.1 |
+| Vivaldi | `#BE123C` | 6.3 / 5.6 | `#FDA4AF` | 7.3 / 8.9 |
+| Opera | `#A21CAF` | 6.3 / 5.6 | `#F0ABFC` | 7.9 / 9.6 |
+| Other | `#4A5D66` | 6.9 / 6.1 | `#9DB2BA` | 6.3 / 7.7 |
+
+Colour is never the only signal: browser names are always shown next to it.
+
+### Icons
+
+The dashboard uses [Radix Icons](https://github.com/radix-ui/icons) (MIT),
+vendored as a sprite in `internal/dashboard/static/icons.svg` so nothing loads
+from a CDN. Draw them at 15px (their native grid) in `currentColor`. To add
+one, append its `<symbol>` from the Radix repository's
+`packages/radix-icons/icons/` folder; the dashboard test fails if the page uses
+an icon the sprite lacks.
+
 ### Terminal
 
 Use the basic ANSI colours so user themes are respected: cyan for ok, yellow
@@ -91,6 +122,9 @@ for pending, red for errors. With truecolor, use the dark-theme values
   `src/OFL-Orbit.txt`). It has a single Regular weight and some unusual
   letterforms (`n`, `M`, `N`), so use it for the wordmark, headings and short
   labels, not for body text or dense UI.
+- Dashboard headings and the side menu's section labels use a Latin subset of
+  Orbit embedded in the binary (`internal/dashboard/static/orbit-latin.woff2`,
+  about 15 KB).
 - Dashboard UI: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
 - Logs and code: `"JetBrains Mono", ui-monospace, monospace`.
 

@@ -18,7 +18,7 @@ only when something changed.
 | Settings | on (report only) | Compares settings (homepage, downloads, Do Not Track, passwords, autofill, session restore, plus your own mappings) and proposes changes. Nothing is applied without your approval. |
 | Extensions | off | Lists and matches extensions by name; links to store pages for missing ones (manual install). |
 | Service | prompted | systemd user timers: change check at login + hourly, sync in the maintenance window (default daily `00:00:00`). No resident daemon. |
-| Dashboard | `ferry dashboard` | Local web UI on 127.0.0.1: manage browsers and options, see status, stream logs, import/export preferences. |
+| Dashboard | `ferry dashboard` | Local web UI on 127.0.0.1: a home screen with sync status and one-click check/dry run/sync, a side menu with a page per feature (browsers, bookmarks, cookies, browser settings, extensions, schedule, activity log), and an All settings page with every option plus import/export. Works offline: icons and fonts are built in. |
 
 Supported on Linux: Firefox, LibreWolf, Google Chrome, Chromium, Brave,
 Microsoft Edge, Vivaldi, Opera (deb, snap and flatpak installs).

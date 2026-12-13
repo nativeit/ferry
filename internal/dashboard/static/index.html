@@ -3,222 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ferry dashboard</title>
-<style>
-  :root { --teal:#0F766E; --orange:#F97316; --deep:#0B1F2A; --cloth:#F5F1E8; --ok:#16A34A; --bad:#DC2626; --line:#d9d3c5; }
-  * { box-sizing: border-box; }
-  body { margin:0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cloth); color: var(--deep); }
-  header { background: var(--deep); color: #fff; padding: 12px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  header h1 { font-size: 18px; margin:0; letter-spacing:.5px; }
-  header .meta { opacity:.8; font-size: 12px; }
-  header .spacer { flex:1; }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; }
-  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
-  section.wide { grid-column: 1 / -1; }
-  h2 { font-size: 15px; margin: 0 0 10px; color: var(--teal); }
-  table { width:100%; border-collapse: collapse; }
-  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid #eee; vertical-align: middle; }
-  th { font-size:12px; color:#555; font-weight:600; }
-  input[type=number] { width: 64px; }
-  input[type=text] { width: 100%; }
-  label.row { display:flex; gap:8px; align-items:center; margin: 6px 0; }
-  label.row span { min-width: 170px; }
-  button { background: var(--teal); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font: inherit; }
-  button.alt { background:#fff; color: var(--teal); border:1px solid var(--teal); }
-  button.warn { background: var(--orange); }
-  button.danger { background:#fff; color: var(--bad); border:1px solid var(--bad); padding:3px 8px; }
-  button:disabled { opacity:.5; cursor: default; }
-  .pill { display:inline-block; padding:1px 8px; border-radius: 10px; font-size: 12px; background:#eee; }
-  .pill.ok { background:#dcfce7; color:#166534; } .pill.deferred, .pill.pending { background:#ffedd5; color:#9a3412; }
-  .pill.error { background:#fee2e2; color:#991b1b; } .pill.primary { background: var(--teal); color:#fff; }
-  #log { background: var(--deep); color:#d1e7e4; font: 12px/1.4 ui-monospace, "JetBrains Mono", monospace; height: 280px; overflow:auto; padding:10px; border-radius:8px; white-space: pre-wrap; }
-  #toast { position: fixed; bottom: 16px; right: 16px; background: var(--deep); color:#fff; padding:10px 14px; border-radius:8px; display:none; max-width: 420px; }
-  .muted { color:#666; font-size:12px; }
-  .actions { display:flex; gap:8px; flex-wrap: wrap; margin-top: 10px; }
-  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
-</style>
+<meta name="ferry-token" content="{{TOKEN}}">
+<meta name="color-scheme" content="light dark">
+<title>Ferry</title>
+<link rel="icon" href="/static/ferry-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script>
+  // Apply the saved theme before first paint to avoid a flash.
+  try { const t = localStorage.getItem("ferry-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
 </head>
 <body>
-<header>
-  <h1>⛴ ferry</h1>
-  <div class="meta" id="meta"></div>
-  <div class="spacer"></div>
-  <span id="pending" class="pill"></span>
-  <button class="alt" onclick="doCheck()">Check now</button>
-  <button class="alt" onclick="doSync(true)">Dry run</button>
-  <button class="warn" onclick="doSync(false)">Sync now</button>
-</header>
-<main>
-  <section class="wide">
-    <h2>Browsers</h2>
-    <table>
-      <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
-      <tbody id="browsers"></tbody>
-    </table>
-    <div class="actions">
-      <select id="addBrowser"></select>
-      <button class="alt" onclick="addBrowser()">Add browser</button>
-      <span class="muted">Priority 0 lets Ferry decide. Higher priority wins conflicts.</span>
+<div class="shell">
+  <aside class="side" id="side">
+    <a class="brand" href="#/" aria-label="Ferry home"><img src="/static/ferry-logo-dark.svg" alt="ferry" width="109" height="32"></a>
+    <nav aria-label="Sections">
+      <a href="#/" data-route="home"><svg class="i"><use href="/static/icons.svg#home"/></svg>Dashboard</a>
+      <div class="nav-label">Features</div>
+      <a href="#/browsers" data-route="browsers"><svg class="i"><use href="/static/icons.svg#globe"/></svg>Browsers</a>
+      <a href="#/bookmarks" data-route="bookmarks"><svg class="i"><use href="/static/icons.svg#bookmark"/></svg>Bookmarks</a>
+      <a href="#/cookies" data-route="cookies"><svg class="i"><use href="/static/icons.svg#cookie"/></svg>Cookies</a>
+      <a href="#/prefs" data-route="prefs"><svg class="i"><use href="/static/icons.svg#mixer-horizontal"/></svg>Browser settings</a>
+      <a href="#/extensions" data-route="extensions"><svg class="i"><use href="/static/icons.svg#component-1"/></svg>Extensions</a>
+      <a href="#/schedule" data-route="schedule"><svg class="i"><use href="/static/icons.svg#clock"/></svg>Schedule</a>
+      <a href="#/activity" data-route="activity"><svg class="i"><use href="/static/icons.svg#activity-log"/></svg>Activity log</a>
+      <div class="nav-label">Configure</div>
+      <a href="#/settings" data-route="settings"><svg class="i"><use href="/static/icons.svg#gear"/></svg>All settings</a>
+    </nav>
+    <div class="side-foot">
+      <button class="theme" id="themeBtn" type="button" title="Switch theme"><svg class="i"><use href="/static/icons.svg#half-2"/></svg><span>Auto theme</span></button>
+      <div class="ver" id="ver"></div>
     </div>
-  </section>
+  </aside>
 
-  <section>
-    <h2>Options</h2>
-    <label class="row"><span>Primary browser</span><select id="o_primary"></select></label>
-    <label class="row"><span>Maintenance window</span><input type="text" id="o_window" placeholder="00:00:00"></label>
-    <label class="row"><span>Sync bookmarks</span><input type="checkbox" id="o_bm"></label>
-    <label class="row"><span>Bookmark mode</span><select id="o_mode"><option value="import">Import folder</option><option value="full">Full sync</option></select></label>
-    <label class="row"><span>Import folder name</span><input type="text" id="o_folder"></label>
-    <label class="row"><span>Sync cookies (opt-in)</span><input type="checkbox" id="o_ck"></label>
-    <label class="row"><span>Cookie domains</span><input type="text" id="o_domains" placeholder="github.com, example.org"></label>
-    <label class="row"><span>Cookie whitelist file</span><input type="text" id="o_wl"></label>
-    <label class="row"><span>Auto-pick session cookies</span><input type="checkbox" id="o_auto"></label>
-    <label class="row"><span>Compare settings</span><input type="checkbox" id="o_prefs"></label>
-    <label class="row"><span>browser-prefs.conf</span><input type="text" id="o_pm"></label>
-    <label class="row"><span>Match extensions</span><input type="checkbox" id="o_ext"></label>
-    <div class="actions">
-      <button onclick="saveOptions()">Save</button>
-      <button class="alt" onclick="location.href='/api/export'">Export preferences</button>
-      <input type="file" id="importFile" accept=".conf,.toml,text/plain" style="display:none" onchange="importCfg(this)">
-      <button class="alt" onclick="document.getElementById('importFile').click()">Import preferences</button>
-    </div>
-    <p class="muted" id="cfgpath"></p>
-  </section>
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu" id="menuBtn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="false"><svg class="i"><use href="/static/icons.svg#hamburger-menu"/></svg></button>
+      <h1 id="title">Dashboard</h1>
+      <span class="spacer"></span>
+      <span class="pill" id="pending"></span>
+    </header>
 
-  <section>
-    <h2>Status</h2>
-    <div id="status"></div>
-    <h2 style="margin-top:14px">Settings proposals</h2>
-    <p class="muted">Ferry never changes settings on its own. Apply with <code>ferry prefs apply</code>.</p>
-    <div id="prefs" class="muted">Loading…</div>
-  </section>
+    <!-- Home -->
+    <section class="view" data-view="home">
+      <div class="hero" id="hero">
+        <div class="hero-icon"><svg class="i"><use id="heroIcon" href="/static/icons.svg#check-circled"/></svg></div>
+        <div class="hero-text">
+          <h2 id="heroTitle">Loading…</h2>
+          <p id="heroSub"></p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn ghost" type="button" data-act="check"><svg class="i"><use href="/static/icons.svg#reload"/></svg>Check now</button>
+          <button class="btn ghost" type="button" data-act="dry"><svg class="i"><use href="/static/icons.svg#eye-open"/></svg>Dry run</button>
+          <button class="btn accent" type="button" data-act="sync"><svg class="i"><use href="/static/icons.svg#lightning-bolt"/></svg>Sync now</button>
+        </div>
+      </div>
 
-  <section class="wide">
-    <h2>Log</h2>
-    <div id="log"></div>
-  </section>
-</main>
-<div id="toast"></div>
-<script>
-const TOKEN = "{{TOKEN}}";
-let cfg = null, status = null;
+      <div class="stats" id="stats"></div>
 
-async function api(method, path, body, raw) {
-  const opt = { method, headers: { "X-Ferry-Token": TOKEN }, credentials: "same-origin" };
-  if (body !== undefined) {
-    opt.body = raw ? body : JSON.stringify(body);
-    if (!raw) opt.headers["Content-Type"] = "application/json";
-  }
-  const r = await fetch(path, opt);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
-  return j;
-}
-function toast(msg) {
-  const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
-  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000);
-}
-function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function when(t) { return t && !t.startsWith("0001") ? new Date(t).toLocaleString() : "never"; }
+      <div class="section-head"><h2>Browsers</h2><a class="link" href="#/browsers">Manage <svg class="i"><use href="/static/icons.svg#arrow-right"/></svg></a></div>
+      <div class="bcards" id="bcards"></div>
 
-async function load() {
-  [status, cfg] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/config")]);
-  render();
-}
-function render() {
-  document.getElementById("meta").textContent = `${status.version} · window ${status.window} · service ${status.serviceInstalled ? "installed" : "not installed"}`;
-  const p = document.getElementById("pending");
-  p.textContent = status.state.pending ? "changes pending" : "up to date";
-  p.className = "pill " + (status.state.pending ? "pending" : "ok");
-  document.getElementById("browsers").innerHTML = status.browsers.map((b, i) => `
-    <tr>
-      <td>${esc(b.name || b.id)} ${b.primary ? '<span class="pill primary">primary</span>' : ""} ${b.running ? '<span class="pill">running</span>' : ""}</td>
-      <td class="muted">${b.installed ? esc(b.profile) : "not found"}</td>
-      <td><input type="number" min="0" max="100" value="${b.priority}" onchange="setBrowser(${i}, 'Priority', +this.value)"></td>
-      <td><input type="checkbox" ${b.enabled ? "checked" : ""} onchange="setBrowser(${i}, 'Enabled', this.checked)"></td>
-      <td>${b.status ? `<span class="pill ${esc(b.status)}" title="${esc(b.message)}">${esc(b.status)}</span>` : ""}</td>
-      <td class="muted">${when(b.lastSync)}</td>
-      <td><button class="danger" onclick="removeBrowser(${i})">Remove</button></td>
-    </tr>`).join("");
-  const configured = new Set(cfg.Browsers.map(b => b.ID));
-  document.getElementById("addBrowser").innerHTML = status.known.filter(k => !configured.has(k))
-    .map(k => `<option value="${k}">${k}${status.detected.includes(k) ? "" : " (not found)"}</option>`).join("");
-  document.getElementById("o_primary").innerHTML = `<option value="">Automatic (priority, then system default)</option>` +
-    cfg.Browsers.map(b => `<option value="${b.ID}" ${cfg.General.Primary === b.ID ? "selected" : ""}>${b.ID}</option>`).join("");
-  const v = (id, val) => document.getElementById(id).value = val ?? "";
-  const c = (id, val) => document.getElementById(id).checked = !!val;
-  v("o_window", cfg.Schedule.MaintenanceWindow); c("o_bm", cfg.Bookmarks.Enabled); v("o_mode", cfg.Bookmarks.Mode);
-  v("o_folder", cfg.Bookmarks.ImportFolder); c("o_ck", cfg.Cookies.Enabled); v("o_domains", (cfg.Cookies.Domains || []).join(", "));
-  v("o_wl", cfg.Cookies.WhitelistFile); c("o_auto", cfg.Cookies.AutoCommon); c("o_prefs", cfg.Prefs.Enabled);
-  v("o_pm", cfg.Prefs.MappingFile); c("o_ext", cfg.Extensions.Enabled);
-  document.getElementById("cfgpath").textContent = "Saved to " + status.configPath;
-  const s = status.state;
-  document.getElementById("status").innerHTML = `
-    <div>Last check: <b>${when(s.lastCheck)}</b></div>
-    <div>Last sync: <b>${when(s.lastSync)}</b></div>
-    <div>Result: ${esc(s.lastResult || "–")}</div>
-    ${s.pending ? `<div>Pending since ${when(s.pendingSince)}; next run in the maintenance window.</div>` : ""}`;
-}
-async function saveConfig(msg) {
-  try { cfg = await api("PUT", "/api/config", cfg); toast(msg || "Saved"); status = await api("GET", "/api/status"); render(); }
-  catch (e) { toast("Error: " + e.message); load(); }
-}
-function setBrowser(i, field, val) { cfg.Browsers[i][field] = val; saveConfig(); }
-function removeBrowser(i) { const id = cfg.Browsers[i].ID; cfg.Browsers.splice(i, 1); if (cfg.General.Primary === id) cfg.General.Primary = ""; saveConfig("Removed " + id); }
-function addBrowser() {
-  const id = document.getElementById("addBrowser").value; if (!id) return;
-  cfg.Browsers.push({ ID: id, Profile: "", Priority: 0, Enabled: true }); saveConfig("Added " + id);
-}
-function saveOptions() {
-  const g = id => document.getElementById(id);
-  cfg.General.Primary = g("o_primary").value;
-  cfg.Schedule.MaintenanceWindow = g("o_window").value;
-  cfg.Bookmarks.Enabled = g("o_bm").checked; cfg.Bookmarks.Mode = g("o_mode").value; cfg.Bookmarks.ImportFolder = g("o_folder").value;
-  cfg.Cookies.Enabled = g("o_ck").checked; cfg.Cookies.Domains = g("o_domains").value.split(",").map(s => s.trim()).filter(Boolean);
-  cfg.Cookies.WhitelistFile = g("o_wl").value; cfg.Cookies.AutoCommon = g("o_auto").checked;
-  cfg.Prefs.Enabled = g("o_prefs").checked; cfg.Prefs.MappingFile = g("o_pm").value; cfg.Extensions.Enabled = g("o_ext").checked;
-  saveConfig("Options saved. Re-run `ferry service install` if you changed the maintenance window.");
-}
-async function importCfg(input) {
-  const f = input.files[0]; if (!f) return;
-  try { cfg = await api("POST", "/api/import", await f.text(), true); toast("Preferences imported"); load(); }
-  catch (e) { toast("Import failed: " + e.message); }
-  input.value = "";
-}
-async function doCheck() {
-  try { const r = await api("POST", "/api/check"); toast(r.changed ? "Changes detected: sync scheduled for the maintenance window" : "No changes"); load(); }
-  catch (e) { toast("Check failed: " + e.message); }
-}
-async function doSync(dry) {
-  toast(dry ? "Dry run…" : "Syncing…");
-  try {
-    const r = await api("POST", "/api/sync" + (dry ? "?dryRun=1" : ""));
-    const rep = r.report || {}; const acts = (rep.Actions || []);
-    toast((dry ? "Dry run: " : "") + (acts.length ? acts.join("\n") : "nothing to do") + (r.error ? "\nErrors: " + r.error : "") +
-      ((rep.Deferred || []).length ? "\nDeferred (running): " + rep.Deferred.join(", ") : ""));
-    load(); loadPrefs();
-  } catch (e) { toast("Sync failed: " + e.message); }
-}
-async function loadPrefs() {
-  const el = document.getElementById("prefs");
-  try {
-    const ps = await api("GET", "/api/prefs");
-    el.innerHTML = ps && ps.length ? "<table><tr><th>Setting</th><th>Browser</th><th>Current</th><th>Proposed</th></tr>" +
-      ps.map(p => `<tr><td>${esc(p.setting)}</td><td>${esc(p.target)}</td><td>${esc(JSON.stringify(p.from))}</td><td>${esc(JSON.stringify(p.to))}</td></tr>`).join("") + "</table>"
-      : "No differences.";
-  } catch (e) { el.textContent = e.message; }
-}
-function streamLog() {
-  const el = document.getElementById("log");
-  const es = new EventSource("/api/logs");
-  es.onmessage = ev => {
-    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 10;
-    el.textContent += ev.data + "\n";
-    if (el.textContent.length > 200000) el.textContent = el.textContent.slice(-150000);
-    if (atBottom) el.scrollTop = el.scrollHeight;
-  };
-}
-load().catch(e => toast(e.message)); loadPrefs(); streamLog(); setInterval(() => load().catch(() => {}), 15000);
-</script>
+      <div class="section-head"><h2>What Ferry syncs</h2></div>
+      <div class="features" id="features"></div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="section-head tight"><h2>Last run</h2></div>
+          <div id="lastRun" class="muted">No run in this session yet.</div>
+        </div>
+        <div class="card">
+          <div class="section-head tight"><h2>Recent activity</h2><a class="link" href="#/activity">Full log <svg class="i"><use href="/static/icons.svg#arrow-right"/></svg></a></div>
+          <pre class="log short" data-log="12"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Browsers -->
+    <section class="view" data-view="browsers" hidden>
+      <p class="lead">Ferry exports from the primary browser and imports into the others. Priority 0 lets Ferry decide; a higher priority wins conflicts.</p>
+      <div class="card">
+        <table class="tbl">
+          <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+          <tbody data-browsers></tbody>
+        </table>
+        <div class="actions">
+          <select data-add-browser aria-label="Browser to add"></select>
+          <button class="btn ghost" type="button" data-act="add-browser"><svg class="i"><use href="/static/icons.svg#plus"/></svg>Add browser</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Primary browser</h3>
+        <label class="row"><span>Primary</span><select data-cfg="General.Primary" data-primary-select></select></label>
+        <p class="muted">Automatic uses the highest priority above 0, then the system default browser.</p>
+      </div>
+    </section>
+
+    <!-- Bookmarks -->
+    <section class="view" data-view="bookmarks" hidden>
+      <p class="lead">Bookmarks from the primary browser are copied into every other configured browser.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Sync bookmarks</b><small>On by default.</small></span><input type="checkbox" class="switch" data-cfg="Bookmarks.Enabled"></label>
+        <label class="row"><span>Mode</span>
+          <select data-cfg="Bookmarks.Mode"><option value="import">Import into a folder</option><option value="full">Full sync (same bookmarks everywhere)</option></select></label>
+        <label class="row"><span>Import folder name</span><input type="text" data-cfg="Bookmarks.ImportFolder" placeholder="Imported ${BROWSER}"></label>
+        <p class="muted"><b>Import</b> puts each browser's bookmarks in a folder of its own. <b>Full sync</b> tries to show the same bookmarks in the same places in every browser.</p>
+      </div>
+    </section>
+
+    <!-- Cookies -->
+    <section class="view" data-view="cookies" hidden>
+      <p class="lead">Copy session cookies so you stay signed in when you switch browsers. This is opt-in, and only touches the sites you list.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Sync session cookies</b><small>Off unless you turn it on.</small></span><input type="checkbox" class="switch" data-cfg="Cookies.Enabled"></label>
+        <label class="row"><span>Sites</span><input type="text" data-cfg="Cookies.Domains" data-type="list" placeholder="github.com, example.org"></label>
+        <label class="row"><span>Whitelist file</span><input type="text" data-cfg="Cookies.WhitelistFile" placeholder="cookies-whitelist.conf"></label>
+        <label class="switch-row"><span><b>Pick common sign-in cookies</b><small>Let Ferry choose well-known session cookies.</small></span><input type="checkbox" class="switch" data-cfg="Cookies.AutoCommon"></label>
+      </div>
+    </section>
+
+    <!-- Browser settings -->
+    <section class="view" data-view="prefs" hidden>
+      <p class="lead">Ferry compares settings between Firefox and Chromium-based browsers. It never changes them on its own: apply proposals with <code>ferry prefs apply</code>.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Compare browser settings</b></span><input type="checkbox" class="switch" data-cfg="Prefs.Enabled"></label>
+        <label class="row"><span>browser-prefs.conf</span><input type="text" data-cfg="Prefs.MappingFile" placeholder="built-in mapping"></label>
+      </div>
+      <div class="card">
+        <div class="section-head tight"><h3>Proposals</h3><button class="btn ghost sm" type="button" data-act="prefs"><svg class="i"><use href="/static/icons.svg#reload"/></svg>Refresh</button></div>
+        <div data-prefs class="muted">Loading…</div>
+      </div>
+    </section>
+
+    <!-- Extensions -->
+    <section class="view" data-view="extensions" hidden>
+      <p class="lead">Ferry matches extensions across browsers by name. Installing is always manual: use the store links below or <code>ferry extensions install</code>.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Match extensions</b><small>Off by default.</small></span><input type="checkbox" class="switch" data-cfg="Extensions.Enabled"></label>
+      </div>
+      <div id="extList" class="ext-grid"><p class="muted">Loading…</p></div>
+    </section>
+
+    <!-- Schedule -->
+    <section class="view" data-view="schedule" hidden>
+      <p class="lead">A quick change check runs at login and then on an interval. When something changed, Ferry syncs in the next maintenance window; otherwise it skips the window.</p>
+      <div class="card">
+        <label class="row"><span>Maintenance window</span><input type="text" data-cfg="Schedule.MaintenanceWindow" placeholder="00:00:00"></label>
+        <label class="row"><span>Check interval</span><input type="text" data-cfg="Schedule.CheckInterval" placeholder="1h"></label>
+        <p class="muted">Use a daily time such as <code>02:30</code>, or a systemd calendar expression such as <code>Mon..Fri *-*-* 02:30:00</code>. Run <code>ferry service install</code> again after changing these.</p>
+      </div>
+      <div class="card" id="svcCard"></div>
+    </section>
+
+    <!-- Activity -->
+    <section class="view" data-view="activity" hidden>
+      <div class="card"><pre class="log tall" data-log="0"></pre></div>
+    </section>
+
+    <!-- All settings: the original dashboard layout -->
+    <section class="view" data-view="settings" hidden>
+      <div class="classic">
+        <div class="card wide">
+          <h3>Browsers</h3>
+          <table class="tbl">
+            <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+            <tbody data-browsers></tbody>
+          </table>
+          <div class="actions">
+            <select data-add-browser aria-label="Browser to add"></select>
+            <button class="btn ghost" type="button" data-act="add-browser"><svg class="i"><use href="/static/icons.svg#plus"/></svg>Add browser</button>
+            <span class="muted">Priority 0 lets Ferry decide. Higher priority wins conflicts.</span>
+          </div>
+        </div>
+
+        <form class="card" id="optForm" data-manual>
+          <h3>Options</h3>
+          <label class="row"><span>Primary browser</span><select data-cfg="General.Primary" data-primary-select></select></label>
+          <label class="row"><span>Maintenance window</span><input type="text" data-cfg="Schedule.MaintenanceWindow" placeholder="00:00:00"></label>
+          <label class="row"><span>Sync bookmarks</span><input type="checkbox" data-cfg="Bookmarks.Enabled"></label>
+          <label class="row"><span>Bookmark mode</span><select data-cfg="Bookmarks.Mode"><option value="import">Import folder</option><option value="full">Full sync</option></select></label>
+          <label class="row"><span>Import folder name</span><input type="text" data-cfg="Bookmarks.ImportFolder"></label>
+          <label class="row"><span>Sync cookies (opt-in)</span><input type="checkbox" data-cfg="Cookies.Enabled"></label>
+          <label class="row"><span>Cookie domains</span><input type="text" data-cfg="Cookies.Domains" data-type="list" placeholder="github.com, example.org"></label>
+          <label class="row"><span>Cookie whitelist file</span><input type="text" data-cfg="Cookies.WhitelistFile"></label>
+          <label class="row"><span>Auto-pick session cookies</span><input type="checkbox" data-cfg="Cookies.AutoCommon"></label>
+          <label class="row"><span>Compare settings</span><input type="checkbox" data-cfg="Prefs.Enabled"></label>
+          <label class="row"><span>browser-prefs.conf</span><input type="text" data-cfg="Prefs.MappingFile"></label>
+          <label class="row"><span>Match extensions</span><input type="checkbox" data-cfg="Extensions.Enabled"></label>
+          <div class="actions">
+            <button class="btn" type="submit"><svg class="i"><use href="/static/icons.svg#check"/></svg>Save</button>
+            <a class="btn ghost" href="/api/export"><svg class="i"><use href="/static/icons.svg#download"/></svg>Export preferences</a>
+            <input type="file" id="importFile" accept=".conf,.toml,text/plain" hidden>
+            <button class="btn ghost" type="button" data-act="import"><svg class="i"><use href="/static/icons.svg#upload"/></svg>Import preferences</button>
+          </div>
+          <p class="muted" data-cfgpath></p>
+        </form>
+
+        <div class="card">
+          <h3>Status</h3>
+          <div data-status></div>
+          <h3 class="mt">Settings proposals</h3>
+          <p class="muted">Ferry never changes settings on its own. Apply with <code>ferry prefs apply</code>.</p>
+          <div data-prefs class="muted">Loading…</div>
+        </div>
+
+        <div class="card wide">
+          <h3>Log</h3>
+          <pre class="log" data-log="0"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
 </body>
 </html>
