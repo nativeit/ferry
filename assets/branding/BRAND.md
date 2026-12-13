@@ -5,8 +5,11 @@
 **The mark** is a small ferry whose sail is a bookmark ribbon, riding a single
 wave. It says "carries your bookmarks across" without leaning on any browser's
 logo, and it stays legible as a flat, single-colour tray icon. The wordmark is
-lowercase `ferry` set in Nunito ExtraBold and converted to outlines, so no
-font needs to be installed.
+lowercase `ferry` set in [Orbit](https://fonts.google.com/specimen/Orbit) and
+converted to outlines, so no font needs to be installed. Orbit only ships in
+one weight, so the wordmark's letter spacing is tightened (-60 units) and the
+letters get a thin stroke in the same colour (40 units) so the text has about
+the same visual weight as the solid mark.
 
 ## Files
 
@@ -84,7 +87,10 @@ for pending, red for errors. With truecolor, use the dark-theme values
 
 ## Type
 
-- Logo and headings: Nunito (SIL Open Font License 1.1), ExtraBold for display.
+- Logo and headings: Orbit (SIL Open Font License 1.1, licence in
+  `src/OFL-Orbit.txt`). It has a single Regular weight and some unusual
+  letterforms (`n`, `M`, `N`), so use it for the wordmark, headings and short
+  labels, not for body text or dense UI.
 - Dashboard UI: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
 - Logs and code: `"JetBrains Mono", ui-monospace, monospace`.
 
@@ -104,7 +110,11 @@ for pending, red for errors. With truecolor, use the dark-theme values
 
 ```sh
 pip install fonttools cairosvg pillow
-curl -LO "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf"
-python3 src/build_assets.py "Nunito[wght].ttf" .
-python3 src/brand_sheet.py . "Nunito[wght].ttf"   # regenerates ferry-brand-sheet.png
+curl -LO "https://raw.githubusercontent.com/google/fonts/main/ofl/orbit/Orbit-Regular.ttf"
+python3 src/build_assets.py Orbit-Regular.ttf .
+python3 src/brand_sheet.py . Orbit-Regular.ttf   # regenerates ferry-brand-sheet.png
 ```
+
+Wordmark tuning: `FERRY_TRACKING` (default `-60`) and `FERRY_EMBOLDEN`
+(default `40`, set `0` for Orbit's plain weight) are read from the
+environment.

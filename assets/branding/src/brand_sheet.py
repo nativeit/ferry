@@ -1,10 +1,10 @@
 import cairosvg, io, sys
 from PIL import Image, ImageDraw, ImageFont
 D=sys.argv[1]
-FONT=sys.argv[2] if len(sys.argv)>2 else 'Nunito[wght].ttf'
+FONT=sys.argv[2] if len(sys.argv)>2 else 'Orbit-Regular.ttf'
 F=lambda s,w=700: ImageFont.truetype(FONT, s) 
 def font(s,w):
-    f=ImageFont.truetype(FONT, s); f.set_variation_by_axes([w]); return f
+    return ImageFont.truetype(FONT, s)
 def svg(name,w,color=None):
     s=open(f"{D}/svg/{name}").read()
     if color: s=s.replace('currentColor',color)
@@ -31,7 +31,7 @@ sw=[("Harbor Teal","#0F766E","#FFFFFF"),("Harbor Teal Light","#2DD4BF","#0B1F2A"
 x,y=80,620
 for name,hexv,fg in sw:
     d.rounded_rectangle([x,y,x+170,y+150],radius=14,fill=hexv,outline="#D8D0BE" if hexv=="#F5F1E8" else None,width=2)
-    d.text((x+14,y+92),name,font=lab,fill=fg); d.text((x+14,y+118),hexv,font=sm,fill=fg); x+=180
-d.text((80,820),"Wordmark: Nunito ExtraBold (outlined) · UI: system-ui · Mono: JetBrains Mono / system monospace",font=lab,fill="#4A5D66")
+    d.text((x+14,y+92),name,font=font(15,500),fill=fg); d.text((x+14,y+118),hexv,font=sm,fill=fg); x+=180
+d.text((80,820),"Wordmark & headings: Orbit (outlined) · UI: system-ui · Mono: JetBrains Mono / system monospace",font=lab,fill="#4A5D66")
 d.text((80,860),"Your browsers, on the same page.",font=font(34,800),fill="#0F766E")
 im.convert("RGB").save(f"{D}/ferry-brand-sheet.png")

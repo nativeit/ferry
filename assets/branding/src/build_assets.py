@@ -1,7 +1,9 @@
 """Regenerates every Ferry logo, icon and PNG export from code.
 
-Wordmark glyphs are Nunito ExtraBold (SIL OFL 1.1), converted to outlines so
-the SVGs need no font installed.
+Wordmark glyphs are Orbit Regular (SIL OFL 1.1, github.com/JAMO-TYPEFACE/Orbit),
+converted to outlines so the SVGs need no font installed. Letters are tightened
+(FERRY_TRACKING) and given a thin same-colour stroke (FERRY_EMBOLDEN) so the
+wordmark balances the solid mark; set FERRY_EMBOLDEN=0 for the plain weight.
 """
 import os, sys
 from fontTools.ttLib import TTFont
@@ -9,7 +11,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.boundsPen import BoundsPen
 
-# Usage: python3 build_assets.py <Nunito[wght].ttf> <out-dir>
+# Usage: python3 build_assets.py <Orbit-Regular.ttf> <out-dir>
 # Needs: pip install fonttools cairosvg pillow
 FONT, OUT = sys.argv[1], sys.argv[2]
 SVG_DIR = os.path.join(OUT, "svg")
@@ -37,7 +39,11 @@ def text_path(text, tracking=10):
         x += hmtx[g][0] + tracking
     return pen.getCommands(), bp.bounds, x - tracking
 
-word_d, word_b, word_adv = text_path("ferry")
+# Wordmark tuning: letter spacing and extra stroke weight, both in font units.
+TRACKING = int(os.environ.get("FERRY_TRACKING", "-60"))
+EMBOLDEN = float(os.environ.get("FERRY_EMBOLDEN", "40"))
+word_d, word_b, word_adv = text_path("ferry", TRACKING)
+STROKE = (f' stroke="{{c}}" stroke-width="{EMBOLDEN}" stroke-linejoin="miter"' if EMBOLDEN else "")
 
 # ---------- mark geometry (64x64 grid) ----------
 # Bookmark-ribbon sail above a simple hull, riding a small wave.
@@ -92,14 +98,14 @@ W = int(wx + word_w + 4)
 
 def logo(text_fill, mark_body):
     return (mark_body +
-            f'<g transform="translate({wx - xmin*scale:.2f} {wy:.2f}) scale({scale:.5f})" fill="{text_fill}">'
+            f'<g transform="translate({wx - xmin*scale:.2f} {wy:.2f}) scale({scale:.5f})" fill="{text_fill}"' + STROKE.format(c=text_fill) + '>'
             f'<path d="{word_d}"/></g>')
 
 write("ferry-logo.svg", svg(W, 64, logo(C["night"], mark_group(C["orange"], C["teal"], C["teal"])), title="Ferry"))
 write("ferry-logo-dark.svg", svg(W, 64, logo(C["sail"], mark_group(C["orange"], C["sail"], C["teal_light"])), title="Ferry"))
 write("ferry-logo-mono.svg", svg(W, 64, logo("currentColor", mark_group("currentColor", "currentColor", "currentColor")), title="Ferry"))
 write("ferry-wordmark.svg", svg(int(word_w)+2, 64,
-      f'<g transform="translate({1 - xmin*scale:.2f} {wy:.2f}) scale({scale:.5f})" fill="{C["night"]}"><path d="{word_d}"/></g>', title="Ferry"))
+      f'<g transform="translate({1 - xmin*scale:.2f} {wy:.2f}) scale({scale:.5f})" fill="{C["night"]}"' + STROKE.format(c=C["night"]) + f'><path d="{word_d}"/></g>', title="Ferry"))
 
 # Pixel-snapped 16x16 favicon (used for the 16px PNG and the .ico 16 layer).
 write("ferry-favicon-16.svg", svg(16, 16,
