@@ -1,0 +1,106 @@
+# Automated versioning, tagging, building and releasing.
+#
+#   push to `main`     -> pre-release  vX.Y.Z-rc.N
+#   push to `release`  -> stable       vX.Y.Z
+#
+# X.Y.Z is computed from Conventional Commits since the last stable tag
+# (see scripts/version.sh): feat -> minor, fix/other -> patch, `!`/BREAKING
+# CHANGE -> major (minor while below v1.0.0).
+#
+# Required secret: RELEASE_TOKEN, a Forgejo access token with
+# write:repository scope (used to push the tag and create the release).
+name: release
+
+on:
+  push:
+    branches: [main, release]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: docker
+    container:
+      image: node:22-bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make lint
+      - run: go test ./...
+
+  release:
+    needs: test
+    runs-on: docker
+    container:
+      image: node:22-bookworm
+    env:
+      TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      SERVER: ${{ github.server_url }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install jq
+        run: command -v jq || (apt-get update -qq && apt-get install -y -qq jq)
+
+      - name: Compute version
+        id: version
+        run: |
+          git config --global --add safe.directory "$PWD"
+          git fetch --tags --force
+          if [ "${GITHUB_REF_NAME}" = "release" ]; then
+            if [ "$(scripts/version.sh bump)" = "none" ]; then
+              echo "No commits since $(scripts/version.sh current); nothing to release."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            v=$(scripts/version.sh next); pre=false
+          else
+            v=$(scripts/version.sh next-rc); pre=true
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          scripts/version.sh notes > release-notes.md
+          echo "Releasing $v (prerelease=$pre)"
+
+      - name: Build release archives
+        if: steps.version.outputs.skip != 'true'
+        run: make dist VERSION=${{ steps.version.outputs.version }}
+
+      - name: Tag
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          test -n "$TOKEN" || { echo "RELEASE_TOKEN secret is not set"; exit 1; }
+          v=${{ steps.version.outputs.version }}
+          git config user.name  "ferry-release-bot"
+          git config user.email "ferry-release-bot@users.noreply.invalid"
+          git tag -a "$v" -m "Ferry $v"
+          host=${SERVER#https://}; host=${host#http://}
+          git push "https://release-bot:${TOKEN}@${host}/${REPO}.git" "refs/tags/$v"
+
+      - name: Create release and upload assets
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          v=${{ steps.version.outputs.version }}
+          api="${SERVER}/api/v1/repos/${REPO}"
+          body=$(jq -n --arg tag "$v" --arg name "Ferry $v" --rawfile notes release-notes.md \
+                     --argjson pre ${{ steps.version.outputs.prerelease }} \
+                 '{tag_name: $tag, name: $name, body: $notes, prerelease: $pre, draft: false}')
+          id=$(curl -fsS -X POST -H "Authorization: token ${TOKEN}" -H "Content-Type: application/json" \
+                 -d "$body" "${api}/releases" | jq -r .id)
+          echo "release id: $id"
+          for f in dist/*.tar.gz dist/SHA256SUMS; do
+            echo "uploading $f"
+            curl -fsS -X POST -H "Authorization: token ${TOKEN}" \
+              -F "attachment=@${f}" "${api}/releases/${id}/assets?name=$(basename "$f")" > /dev/null
+          done

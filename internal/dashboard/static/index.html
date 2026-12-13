@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ferry dashboard</title>
+<style>
+  :root { --teal:#0F766E; --orange:#F97316; --deep:#0B1F2A; --cloth:#F5F1E8; --ok:#16A34A; --bad:#DC2626; --line:#d9d3c5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--cloth); color: var(--deep); }
+  header { background: var(--deep); color: #fff; padding: 12px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size: 18px; margin:0; letter-spacing:.5px; }
+  header .meta { opacity:.8; font-size: 12px; }
+  header .spacer { flex:1; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  section.wide { grid-column: 1 / -1; }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--teal); }
+  table { width:100%; border-collapse: collapse; }
+  th, td { text-align:left; padding:6px 6px; border-bottom:1px solid #eee; vertical-align: middle; }
+  th { font-size:12px; color:#555; font-weight:600; }
+  input[type=number] { width: 64px; }
+  input[type=text] { width: 100%; }
+  label.row { display:flex; gap:8px; align-items:center; margin: 6px 0; }
+  label.row span { min-width: 170px; }
+  button { background: var(--teal); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; font: inherit; }
+  button.alt { background:#fff; color: var(--teal); border:1px solid var(--teal); }
+  button.warn { background: var(--orange); }
+  button.danger { background:#fff; color: var(--bad); border:1px solid var(--bad); padding:3px 8px; }
+  button:disabled { opacity:.5; cursor: default; }
+  .pill { display:inline-block; padding:1px 8px; border-radius: 10px; font-size: 12px; background:#eee; }
+  .pill.ok { background:#dcfce7; color:#166534; } .pill.deferred, .pill.pending { background:#ffedd5; color:#9a3412; }
+  .pill.error { background:#fee2e2; color:#991b1b; } .pill.primary { background: var(--teal); color:#fff; }
+  #log { background: var(--deep); color:#d1e7e4; font: 12px/1.4 ui-monospace, "JetBrains Mono", monospace; height: 280px; overflow:auto; padding:10px; border-radius:8px; white-space: pre-wrap; }
+  #toast { position: fixed; bottom: 16px; right: 16px; background: var(--deep); color:#fff; padding:10px 14px; border-radius:8px; display:none; max-width: 420px; }
+  .muted { color:#666; font-size:12px; }
+  .actions { display:flex; gap:8px; flex-wrap: wrap; margin-top: 10px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>⛴ ferry</h1>
+  <div class="meta" id="meta"></div>
+  <div class="spacer"></div>
+  <span id="pending" class="pill"></span>
+  <button class="alt" onclick="doCheck()">Check now</button>
+  <button class="alt" onclick="doSync(true)">Dry run</button>
+  <button class="warn" onclick="doSync(false)">Sync now</button>
+</header>
+<main>
+  <section class="wide">
+    <h2>Browsers</h2>
+    <table>
+      <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+      <tbody id="browsers"></tbody>
+    </table>
+    <div class="actions">
+      <select id="addBrowser"></select>
+      <button class="alt" onclick="addBrowser()">Add browser</button>
+      <span class="muted">Priority 0 lets Ferry decide. Higher priority wins conflicts.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Options</h2>
+    <label class="row"><span>Primary browser</span><select id="o_primary"></select></label>
+    <label class="row"><span>Maintenance window</span><input type="text" id="o_window" placeholder="00:00:00"></label>
+    <label class="row"><span>Sync bookmarks</span><input type="checkbox" id="o_bm"></label>
+    <label class="row"><span>Bookmark mode</span><select id="o_mode"><option value="import">Import folder</option><option value="full">Full sync</option></select></label>
+    <label class="row"><span>Import folder name</span><input type="text" id="o_folder"></label>
+    <label class="row"><span>Sync cookies (opt-in)</span><input type="checkbox" id="o_ck"></label>
+    <label class="row"><span>Cookie domains</span><input type="text" id="o_domains" placeholder="github.com, example.org"></label>
+    <label class="row"><span>Cookie whitelist file</span><input type="text" id="o_wl"></label>
+    <label class="row"><span>Auto-pick session cookies</span><input type="checkbox" id="o_auto"></label>
+    <label class="row"><span>Compare settings</span><input type="checkbox" id="o_prefs"></label>
+    <label class="row"><span>browser-prefs.conf</span><input type="text" id="o_pm"></label>
+    <label class="row"><span>Match extensions</span><input type="checkbox" id="o_ext"></label>
+    <div class="actions">
+      <button onclick="saveOptions()">Save</button>
+      <button class="alt" onclick="location.href='/api/export'">Export preferences</button>
+      <input type="file" id="importFile" accept=".conf,.toml,text/plain" style="display:none" onchange="importCfg(this)">
+      <button class="alt" onclick="document.getElementById('importFile').click()">Import preferences</button>
+    </div>
+    <p class="muted" id="cfgpath"></p>
+  </section>
+
+  <section>
+    <h2>Status</h2>
+    <div id="status"></div>
+    <h2 style="margin-top:14px">Settings proposals</h2>
+    <p class="muted">Ferry never changes settings on its own. Apply with <code>ferry prefs apply</code>.</p>
+    <div id="prefs" class="muted">Loading…</div>
+  </section>
+
+  <section class="wide">
+    <h2>Log</h2>
+    <div id="log"></div>
+  </section>
+</main>
+<div id="toast"></div>
+<script>
+const TOKEN = "{{TOKEN}}";
+let cfg = null, status = null;
+
+async function api(method, path, body, raw) {
+  const opt = { method, headers: { "X-Ferry-Token": TOKEN }, credentials: "same-origin" };
+  if (body !== undefined) {
+    opt.body = raw ? body : JSON.stringify(body);
+    if (!raw) opt.headers["Content-Type"] = "application/json";
+  }
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 5000);
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function when(t) { return t && !t.startsWith("0001") ? new Date(t).toLocaleString() : "never"; }
+
+async function load() {
+  [status, cfg] = await Promise.all([api("GET", "/api/status"), api("GET", "/api/config")]);
+  render();
+}
+function render() {
+  document.getElementById("meta").textContent = `${status.version} · window ${status.window} · service ${status.serviceInstalled ? "installed" : "not installed"}`;
+  const p = document.getElementById("pending");
+  p.textContent = status.state.pending ? "changes pending" : "up to date";
+  p.className = "pill " + (status.state.pending ? "pending" : "ok");
+  document.getElementById("browsers").innerHTML = status.browsers.map((b, i) => `
+    <tr>
+      <td>${esc(b.name || b.id)} ${b.primary ? '<span class="pill primary">primary</span>' : ""} ${b.running ? '<span class="pill">running</span>' : ""}</td>
+      <td class="muted">${b.installed ? esc(b.profile) : "not found"}</td>
+      <td><input type="number" min="0" max="100" value="${b.priority}" onchange="setBrowser(${i}, 'Priority', +this.value)"></td>
+      <td><input type="checkbox" ${b.enabled ? "checked" : ""} onchange="setBrowser(${i}, 'Enabled', this.checked)"></td>
+      <td>${b.status ? `<span class="pill ${esc(b.status)}" title="${esc(b.message)}">${esc(b.status)}</span>` : ""}</td>
+      <td class="muted">${when(b.lastSync)}</td>
+      <td><button class="danger" onclick="removeBrowser(${i})">Remove</button></td>
+    </tr>`).join("");
+  const configured = new Set(cfg.Browsers.map(b => b.ID));
+  document.getElementById("addBrowser").innerHTML = status.known.filter(k => !configured.has(k))
+    .map(k => `<option value="${k}">${k}${status.detected.includes(k) ? "" : " (not found)"}</option>`).join("");
+  document.getElementById("o_primary").innerHTML = `<option value="">Automatic (priority, then system default)</option>` +
+    cfg.Browsers.map(b => `<option value="${b.ID}" ${cfg.General.Primary === b.ID ? "selected" : ""}>${b.ID}</option>`).join("");
+  const v = (id, val) => document.getElementById(id).value = val ?? "";
+  const c = (id, val) => document.getElementById(id).checked = !!val;
+  v("o_window", cfg.Schedule.MaintenanceWindow); c("o_bm", cfg.Bookmarks.Enabled); v("o_mode", cfg.Bookmarks.Mode);
+  v("o_folder", cfg.Bookmarks.ImportFolder); c("o_ck", cfg.Cookies.Enabled); v("o_domains", (cfg.Cookies.Domains || []).join(", "));
+  v("o_wl", cfg.Cookies.WhitelistFile); c("o_auto", cfg.Cookies.AutoCommon); c("o_prefs", cfg.Prefs.Enabled);
+  v("o_pm", cfg.Prefs.MappingFile); c("o_ext", cfg.Extensions.Enabled);
+  document.getElementById("cfgpath").textContent = "Saved to " + status.configPath;
+  const s = status.state;
+  document.getElementById("status").innerHTML = `
+    <div>Last check: <b>${when(s.lastCheck)}</b></div>
+    <div>Last sync: <b>${when(s.lastSync)}</b></div>
+    <div>Result: ${esc(s.lastResult || "–")}</div>
+    ${s.pending ? `<div>Pending since ${when(s.pendingSince)}; next run in the maintenance window.</div>` : ""}`;
+}
+async function saveConfig(msg) {
+  try { cfg = await api("PUT", "/api/config", cfg); toast(msg || "Saved"); status = await api("GET", "/api/status"); render(); }
+  catch (e) { toast("Error: " + e.message); load(); }
+}
+function setBrowser(i, field, val) { cfg.Browsers[i][field] = val; saveConfig(); }
+function removeBrowser(i) { const id = cfg.Browsers[i].ID; cfg.Browsers.splice(i, 1); if (cfg.General.Primary === id) cfg.General.Primary = ""; saveConfig("Removed " + id); }
+function addBrowser() {
+  const id = document.getElementById("addBrowser").value; if (!id) return;
+  cfg.Browsers.push({ ID: id, Profile: "", Priority: 0, Enabled: true }); saveConfig("Added " + id);
+}
+function saveOptions() {
+  const g = id => document.getElementById(id);
+  cfg.General.Primary = g("o_primary").value;
+  cfg.Schedule.MaintenanceWindow = g("o_window").value;
+  cfg.Bookmarks.Enabled = g("o_bm").checked; cfg.Bookmarks.Mode = g("o_mode").value; cfg.Bookmarks.ImportFolder = g("o_folder").value;
+  cfg.Cookies.Enabled = g("o_ck").checked; cfg.Cookies.Domains = g("o_domains").value.split(",").map(s => s.trim()).filter(Boolean);
+  cfg.Cookies.WhitelistFile = g("o_wl").value; cfg.Cookies.AutoCommon = g("o_auto").checked;
+  cfg.Prefs.Enabled = g("o_prefs").checked; cfg.Prefs.MappingFile = g("o_pm").value; cfg.Extensions.Enabled = g("o_ext").checked;
+  saveConfig("Options saved. Re-run `ferry service install` if you changed the maintenance window.");
+}
+async function importCfg(input) {
+  const f = input.files[0]; if (!f) return;
+  try { cfg = await api("POST", "/api/import", await f.text(), true); toast("Preferences imported"); load(); }
+  catch (e) { toast("Import failed: " + e.message); }
+  input.value = "";
+}
+async function doCheck() {
+  try { const r = await api("POST", "/api/check"); toast(r.changed ? "Changes detected: sync scheduled for the maintenance window" : "No changes"); load(); }
+  catch (e) { toast("Check failed: " + e.message); }
+}
+async function doSync(dry) {
+  toast(dry ? "Dry run…" : "Syncing…");
+  try {
+    const r = await api("POST", "/api/sync" + (dry ? "?dryRun=1" : ""));
+    const rep = r.report || {}; const acts = (rep.Actions || []);
+    toast((dry ? "Dry run: " : "") + (acts.length ? acts.join("\n") : "nothing to do") + (r.error ? "\nErrors: " + r.error : "") +
+      ((rep.Deferred || []).length ? "\nDeferred (running): " + rep.Deferred.join(", ") : ""));
+    load(); loadPrefs();
+  } catch (e) { toast("Sync failed: " + e.message); }
+}
+async function loadPrefs() {
+  const el = document.getElementById("prefs");
+  try {
+    const ps = await api("GET", "/api/prefs");
+    el.innerHTML = ps && ps.length ? "<table><tr><th>Setting</th><th>Browser</th><th>Current</th><th>Proposed</th></tr>" +
+      ps.map(p => `<tr><td>${esc(p.setting)}</td><td>${esc(p.target)}</td><td>${esc(JSON.stringify(p.from))}</td><td>${esc(JSON.stringify(p.to))}</td></tr>`).join("") + "</table>"
+      : "No differences.";
+  } catch (e) { el.textContent = e.message; }
+}
+function streamLog() {
+  const el = document.getElementById("log");
+  const es = new EventSource("/api/logs");
+  es.onmessage = ev => {
+    const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 10;
+    el.textContent += ev.data + "\n";
+    if (el.textContent.length > 200000) el.textContent = el.textContent.slice(-150000);
+    if (atBottom) el.scrollTop = el.scrollHeight;
+  };
+}
+load().catch(e => toast(e.message)); loadPrefs(); streamLog(); setInterval(() => load().catch(() => {}), 15000);
+</script>
+</body>
+</html>
