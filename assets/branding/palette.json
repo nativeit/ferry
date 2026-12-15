@@ -1,0 +1,39 @@
+{
+  "brand": {
+    "harbor-teal": "#0F766E",
+    "harbor-teal-light": "#2DD4BF",
+    "buoy-orange": "#F97316",
+    "night-water": "#0B1F2A",
+    "sailcloth": "#F5F1E8"
+  },
+  "light": {
+    "bg": "#F5F1E8", "surface": "#FFFFFF", "border": "#E2DBCB",
+    "text": "#0B1F2A", "text-muted": "#4A5D66",
+    "primary": "#0F766E", "on-primary": "#FFFFFF",
+    "accent": "#F97316", "on-accent": "#0B1F2A", "accent-text": "#C2410C",
+    "success": "#137333", "danger": "#B91C1C"
+  },
+  "dark": {
+    "bg": "#0B1F2A", "surface": "#12303D", "border": "#1F4250",
+    "text": "#F5F1E8", "text-muted": "#9DB2BA",
+    "primary": "#2DD4BF", "on-primary": "#0B1F2A",
+    "accent": "#FB923C", "on-accent": "#0B1F2A", "accent-text": "#FB923C",
+    "success": "#4ADE80", "danger": "#F87171"
+  },
+  "browsers": {
+    "_note": "Light values take white text and are AA on surface/bg; dark values take Night Water text and are AA on dark surface/bg.",
+    "firefox":   { "light": "#7E22CE", "dark": "#D8B4FE" },
+    "librewolf": { "light": "#3949AB", "dark": "#A5B4FC" },
+    "chrome":    { "light": "#92600A", "dark": "#FDE047" },
+    "chromium":  { "light": "#0369A1", "dark": "#7DD3FC" },
+    "brave":     { "light": "#9A3412", "dark": "#FDBA74" },
+    "edge":      { "light": "#047857", "dark": "#6EE7B7" },
+    "vivaldi":   { "light": "#BE123C", "dark": "#FDA4AF" },
+    "opera":     { "light": "#A21CAF", "dark": "#F0ABFC" },
+    "other":     { "light": "#4A5D66", "dark": "#9DB2BA" }
+  },
+  "terminal": {
+    "ok": "cyan (ANSI 36)", "pending": "yellow (ANSI 33)", "error": "red (ANSI 31)",
+    "truecolor": { "ok": "#2DD4BF", "pending": "#FB923C", "error": "#F87171" }
+  }
+}

@@ -1,0 +1,78 @@
+# Docker-based build/debug environment for Ferry.
+#
+#   make docker-test      vet + tests
+#   make docker-build     release archives into ./dist
+#   make docker-shell     interactive shell with Go, delve and sqlite3
+#   make docker-debug     ferry under delve (attach your IDE to localhost:2345)
+#
+# The debug service runs against fake browser profiles in /tmp/fakehome, so
+# your real browser data is never touched. To inspect your real profiles
+# read-only, uncomment the extra volumes under `dev`.
+
+x-common: &common
+  build:
+    context: .
+    target: dev
+  image: ferry-dev:latest
+  working_dir: /src
+  volumes:
+    - .:/src
+    - go-mod:/go/pkg/mod
+    - go-build:/root/.cache/go-build
+
+services:
+  dev:
+    <<: *common
+    stdin_open: true
+    tty: true
+    command: ["bash"]
+    # volumes:
+    #   - ~/.mozilla/firefox:/host/firefox:ro
+    #   - ~/.config/google-chrome:/host/google-chrome:ro
+
+  test:
+    <<: *common
+    command: ["bash", "-c", "make lint && go test ./..."]
+
+  build:
+    <<: *common
+    environment:
+      PLATFORMS: "linux/amd64 linux/arm64"
+    command: ["bash", "-c", "git config --global --add safe.directory /src && make dist"]
+
+  debug:
+    <<: *common
+    ports:
+      - "127.0.0.1:2345:2345"
+    environment:
+      HOME: /tmp/fakehome
+      XDG_CONFIG_HOME: /tmp/fakehome/.config
+      XDG_STATE_HOME: /tmp/fakehome/.local/state
+      FERRY_ARGS: ${FERRY_ARGS:-status}
+    security_opt:
+      - "seccomp:unconfined"
+    cap_add:
+      - SYS_PTRACE
+    command:
+      - bash
+      - -c
+      - |
+        go run ./tools/fakeprofiles -home /tmp/fakehome >/dev/null
+        mkdir -p /tmp/fakehome/proj
+        cat > /tmp/fakehome/proj/.conf <<'CONF'
+        [general]
+          primary = "chrome"
+        [[browser]]
+          id = "chrome"
+          priority = 100
+          enabled = true
+        [[browser]]
+          id = "firefox"
+          enabled = true
+        CONF
+        cd /tmp/fakehome/proj
+        exec dlv debug /src/cmd/ferry --headless --listen=:2345 --api-version=2 --accept-multiclient --continue -- $$FERRY_ARGS
+
+volumes:
+  go-mod:
+  go-build:

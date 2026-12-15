@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="ferry-token" content="{{TOKEN}}">
+<meta name="color-scheme" content="light dark">
+<title>Ferry</title>
+<link rel="icon" href="/static/ferry-favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+<script>
+  // Apply the saved theme before first paint to avoid a flash.
+  try { const t = localStorage.getItem("ferry-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<div class="shell">
+  <aside class="side" id="side">
+    <a class="brand" href="#/" aria-label="Ferry home"><img src="/static/ferry-logo-dark.svg" alt="ferry" width="109" height="32"></a>
+    <nav aria-label="Sections">
+      <a href="#/" data-route="home"><svg class="i"><use href="/static/icons.svg#home"/></svg>Dashboard</a>
+      <div class="nav-label">Features</div>
+      <a href="#/browsers" data-route="browsers"><svg class="i"><use href="/static/icons.svg#globe"/></svg>Browsers</a>
+      <a href="#/bookmarks" data-route="bookmarks"><svg class="i"><use href="/static/icons.svg#bookmark"/></svg>Bookmarks</a>
+      <a href="#/cookies" data-route="cookies"><svg class="i"><use href="/static/icons.svg#cookie"/></svg>Cookies</a>
+      <a href="#/prefs" data-route="prefs"><svg class="i"><use href="/static/icons.svg#mixer-horizontal"/></svg>Browser settings</a>
+      <a href="#/extensions" data-route="extensions"><svg class="i"><use href="/static/icons.svg#component-1"/></svg>Extensions</a>
+      <a href="#/remotes" data-route="remotes"><svg class="i"><use href="/static/icons.svg#layers"/></svg>Online sources</a>
+      <a href="#/schedule" data-route="schedule"><svg class="i"><use href="/static/icons.svg#clock"/></svg>Schedule</a>
+      <a href="#/activity" data-route="activity"><svg class="i"><use href="/static/icons.svg#activity-log"/></svg>Activity log</a>
+      <div class="nav-label">Configure</div>
+      <a href="#/settings" data-route="settings"><svg class="i"><use href="/static/icons.svg#gear"/></svg>All settings</a>
+    </nav>
+    <div class="side-foot">
+      <button class="theme" id="themeBtn" type="button" title="Switch theme"><svg class="i"><use href="/static/icons.svg#half-2"/></svg><span>Auto theme</span></button>
+      <div class="ver" id="ver"></div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="top">
+      <button class="icon-btn menu" id="menuBtn" type="button" aria-label="Menu" aria-controls="side" aria-expanded="false"><svg class="i"><use href="/static/icons.svg#hamburger-menu"/></svg></button>
+      <h1 id="title">Dashboard</h1>
+      <span class="spacer"></span>
+      <span class="pill" id="pending"></span>
+    </header>
+
+    <!-- Home -->
+    <section class="view" data-view="home">
+      <div class="hero" id="hero">
+        <div class="hero-icon"><svg class="i"><use id="heroIcon" href="/static/icons.svg#check-circled"/></svg></div>
+        <div class="hero-text">
+          <h2 id="heroTitle">Loading…</h2>
+          <p id="heroSub"></p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn ghost" type="button" data-act="check"><svg class="i"><use href="/static/icons.svg#reload"/></svg>Check now</button>
+          <button class="btn ghost" type="button" data-act="dry"><svg class="i"><use href="/static/icons.svg#eye-open"/></svg>Dry run</button>
+          <button class="btn accent" type="button" data-act="sync"><svg class="i"><use href="/static/icons.svg#lightning-bolt"/></svg>Sync now</button>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="section-head"><h2>Browsers</h2><a class="link" href="#/browsers">Manage <svg class="i"><use href="/static/icons.svg#arrow-right"/></svg></a></div>
+      <div class="bcards" id="bcards"></div>
+
+      <div class="section-head"><h2>What Ferry syncs</h2></div>
+      <div class="features" id="features"></div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="section-head tight"><h2>Last run</h2></div>
+          <div id="lastRun" class="muted">No run in this session yet.</div>
+        </div>
+        <div class="card">
+          <div class="section-head tight"><h2>Recent activity</h2><a class="link" href="#/activity">Full log <svg class="i"><use href="/static/icons.svg#arrow-right"/></svg></a></div>
+          <pre class="log short" data-log="12"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Browsers -->
+    <section class="view" data-view="browsers" hidden>
+      <p class="lead">Ferry exports from the primary browser and imports into the others. Priority 0 lets Ferry decide; a higher priority wins conflicts.</p>
+      <div class="card">
+        <table class="tbl">
+          <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+          <tbody data-browsers></tbody>
+        </table>
+        <div class="actions">
+          <select data-add-browser aria-label="Browser to add"></select>
+          <button class="btn ghost" type="button" data-act="add-browser"><svg class="i"><use href="/static/icons.svg#plus"/></svg>Add browser</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Primary browser</h3>
+        <label class="row"><span>Primary</span><select data-cfg="General.Primary" data-primary-select></select></label>
+        <p class="muted">Automatic uses the highest priority above 0, then the system default browser.</p>
+      </div>
+    </section>
+
+    <!-- Bookmarks -->
+    <section class="view" data-view="bookmarks" hidden>
+      <p class="lead">Bookmarks from the primary browser are copied into every other configured browser.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Sync bookmarks</b><small>On by default.</small></span><input type="checkbox" class="switch" data-cfg="Bookmarks.Enabled"></label>
+        <label class="row"><span>Mode</span>
+          <select data-cfg="Bookmarks.Mode"><option value="import">Import into a folder</option><option value="full">Full sync (same bookmarks everywhere)</option></select></label>
+        <label class="row"><span>Import folder name</span><input type="text" data-cfg="Bookmarks.ImportFolder" placeholder="Imported ${BROWSER}"></label>
+        <p class="muted"><b>Import</b> puts each browser's bookmarks in a folder of its own. <b>Full sync</b> tries to show the same bookmarks in the same places in every browser.</p>
+      </div>
+    </section>
+
+    <!-- Cookies -->
+    <section class="view" data-view="cookies" hidden>
+      <p class="lead">Copy session cookies so you stay signed in when you switch browsers. This is opt-in, and only touches the sites you list.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Sync session cookies</b><small>Off unless you turn it on.</small></span><input type="checkbox" class="switch" data-cfg="Cookies.Enabled"></label>
+        <label class="row"><span>Sites</span><input type="text" data-cfg="Cookies.Domains" data-type="list" placeholder="github.com, example.org"></label>
+        <label class="row"><span>Whitelist file</span><input type="text" data-cfg="Cookies.WhitelistFile" placeholder="cookies-whitelist.conf"></label>
+        <label class="switch-row"><span><b>Pick common sign-in cookies</b><small>Let Ferry choose well-known session cookies.</small></span><input type="checkbox" class="switch" data-cfg="Cookies.AutoCommon"></label>
+      </div>
+    </section>
+
+    <!-- Browser settings -->
+    <section class="view" data-view="prefs" hidden>
+      <p class="lead">Ferry compares settings between Firefox and Chromium-based browsers. It never changes them on its own: apply proposals with <code>ferry prefs apply</code>.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Compare browser settings</b></span><input type="checkbox" class="switch" data-cfg="Prefs.Enabled"></label>
+        <label class="row"><span>browser-prefs.conf</span><input type="text" data-cfg="Prefs.MappingFile" placeholder="built-in mapping"></label>
+      </div>
+      <div class="card">
+        <div class="section-head tight"><h3>Proposals</h3><button class="btn ghost sm" type="button" data-act="prefs"><svg class="i"><use href="/static/icons.svg#reload"/></svg>Refresh</button></div>
+        <div data-prefs class="muted">Loading…</div>
+      </div>
+    </section>
+
+    <!-- Extensions -->
+    <section class="view" data-view="extensions" hidden>
+      <p class="lead">Ferry matches extensions across browsers by name. Installing is always manual: use the store links below or <code>ferry extensions install</code>.</p>
+      <div class="card">
+        <label class="switch-row"><span><b>Match extensions</b><small>Off by default.</small></span><input type="checkbox" class="switch" data-cfg="Extensions.Enabled"></label>
+      </div>
+      <div id="extList" class="ext-grid"><p class="muted">Loading…</p></div>
+    </section>
+
+    <!-- Online sources -->
+    <section class="view" data-view="remotes" hidden>
+      <p class="lead">Connect self-hosted bookmark services. <b>Pull</b> brings a service's bookmarks into every browser, in a folder of its own. <b>Push</b> adds your primary browser's bookmarks to the service. Ferry only ever adds to a service; it never deletes or edits anything there.</p>
+      <div class="card">
+        <div class="section-head tight"><h3>Sources</h3>
+          <button class="btn ghost sm" type="button" data-act="remote-sync-all"><svg class="i"><use href="/static/icons.svg#update"/></svg>Sync all now</button></div>
+        <table class="tbl">
+          <thead><tr><th>Source</th><th>Direction</th><th>Enabled</th><th>Credential</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+          <tbody id="remoteRows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+      <form class="card" id="remoteForm" autocomplete="off">
+        <h3 id="remoteFormTitle">Add a source</h3>
+        <label class="row"><span>Name (id)</span><input type="text" name="ID" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" placeholder="home-links"></label>
+        <label class="row"><span>Service</span><select name="Type">
+          <option value="linkding">linkding</option>
+          <option value="nextcloud">Nextcloud Bookmarks (also Floccus' Nextcloud mode)</option>
+          <option value="karakeep">Karakeep (Hoarder)</option>
+          <option value="linkwarden">Linkwarden</option>
+          <option value="xbel">Floccus XBEL file on WebDAV</option>
+        </select></label>
+        <label class="row"><span>URL</span><input type="url" name="URL" required placeholder="https://links.example.org"></label>
+        <label class="row" data-for="nextcloud xbel"><span>Username</span><input type="text" name="Username" placeholder="for Nextcloud / WebDAV"></label>
+        <label class="row"><span>Direction</span><select name="Direction">
+          <option value="pull">Pull: service → browsers</option>
+          <option value="push">Push: primary browser → service</option>
+          <option value="both">Both</option>
+        </select></label>
+        <label class="row"><span>Browser folder</span><input type="text" name="Folder" placeholder="From {remote}"></label>
+        <label class="row" data-for="nextcloud linkwarden"><span>Push into (on service)</span><input type="text" name="Target" placeholder="Ferry"></label>
+        <label class="row" data-for="linkding karakeep linkwarden"><span>Push tags</span><input type="text" name="Tags" placeholder="ferry, from-browser"></label>
+        <label class="row"><span>Token or app password</span><input type="password" name="secret" autocomplete="new-password" placeholder="stored in the system keyring"></label>
+        <label class="switch-row"><span><b>Enabled</b></span><input type="checkbox" class="switch" name="Enabled" checked></label>
+        <p class="muted" id="remoteHint">The token is kept in your system keyring, never in the .conf file. You can also set it in <code>.env</code>.</p>
+        <div class="actions">
+          <button class="btn" type="submit"><svg class="i"><use href="/static/icons.svg#check"/></svg><span id="remoteSubmit">Add source</span></button>
+          <button class="btn ghost" type="button" data-act="remote-cancel" hidden id="remoteCancel">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Schedule -->
+    <section class="view" data-view="schedule" hidden>
+      <p class="lead">A quick change check runs at login and then on an interval. When something changed, Ferry syncs in the next maintenance window; otherwise it skips the window.</p>
+      <div class="card">
+        <label class="row"><span>Maintenance window</span><input type="text" data-cfg="Schedule.MaintenanceWindow" placeholder="00:00:00"></label>
+        <label class="row"><span>Check interval</span><input type="text" data-cfg="Schedule.CheckInterval" placeholder="1h"></label>
+        <p class="muted">Use a daily time such as <code>02:30</code>, or a systemd calendar expression such as <code>Mon..Fri *-*-* 02:30:00</code>. Run <code>ferry service install</code> again after changing these.</p>
+      </div>
+      <div class="card" id="svcCard"></div>
+    </section>
+
+    <!-- Activity -->
+    <section class="view" data-view="activity" hidden>
+      <div class="card"><pre class="log tall" data-log="0"></pre></div>
+    </section>
+
+    <!-- All settings: the original dashboard layout -->
+    <section class="view" data-view="settings" hidden>
+      <div class="classic">
+        <div class="card wide">
+          <h3>Browsers</h3>
+          <table class="tbl">
+            <thead><tr><th>Browser</th><th>Profile</th><th>Priority</th><th>Enabled</th><th>Status</th><th>Last sync</th><th></th></tr></thead>
+            <tbody data-browsers></tbody>
+          </table>
+          <div class="actions">
+            <select data-add-browser aria-label="Browser to add"></select>
+            <button class="btn ghost" type="button" data-act="add-browser"><svg class="i"><use href="/static/icons.svg#plus"/></svg>Add browser</button>
+            <span class="muted">Priority 0 lets Ferry decide. Higher priority wins conflicts.</span>
+          </div>
+        </div>
+
+        <form class="card" id="optForm" data-manual>
+          <h3>Options</h3>
+          <label class="row"><span>Primary browser</span><select data-cfg="General.Primary" data-primary-select></select></label>
+          <label class="row"><span>Maintenance window</span><input type="text" data-cfg="Schedule.MaintenanceWindow" placeholder="00:00:00"></label>
+          <label class="row"><span>Sync bookmarks</span><input type="checkbox" data-cfg="Bookmarks.Enabled"></label>
+          <label class="row"><span>Bookmark mode</span><select data-cfg="Bookmarks.Mode"><option value="import">Import folder</option><option value="full">Full sync</option></select></label>
+          <label class="row"><span>Import folder name</span><input type="text" data-cfg="Bookmarks.ImportFolder"></label>
+          <label class="row"><span>Sync cookies (opt-in)</span><input type="checkbox" data-cfg="Cookies.Enabled"></label>
+          <label class="row"><span>Cookie domains</span><input type="text" data-cfg="Cookies.Domains" data-type="list" placeholder="github.com, example.org"></label>
+          <label class="row"><span>Cookie whitelist file</span><input type="text" data-cfg="Cookies.WhitelistFile"></label>
+          <label class="row"><span>Auto-pick session cookies</span><input type="checkbox" data-cfg="Cookies.AutoCommon"></label>
+          <label class="row"><span>Compare settings</span><input type="checkbox" data-cfg="Prefs.Enabled"></label>
+          <label class="row"><span>browser-prefs.conf</span><input type="text" data-cfg="Prefs.MappingFile"></label>
+          <label class="row"><span>Match extensions</span><input type="checkbox" data-cfg="Extensions.Enabled"></label>
+          <div class="actions">
+            <button class="btn" type="submit"><svg class="i"><use href="/static/icons.svg#check"/></svg>Save</button>
+            <a class="btn ghost" href="/api/export"><svg class="i"><use href="/static/icons.svg#download"/></svg>Export preferences</a>
+            <input type="file" id="importFile" accept=".conf,.toml,text/plain" hidden>
+            <button class="btn ghost" type="button" data-act="import"><svg class="i"><use href="/static/icons.svg#upload"/></svg>Import preferences</button>
+          </div>
+          <p class="muted" data-cfgpath></p>
+        </form>
+
+        <div class="card">
+          <h3>Status</h3>
+          <div data-status></div>
+          <h3 class="mt">Settings proposals</h3>
+          <p class="muted">Ferry never changes settings on its own. Apply with <code>ferry prefs apply</code>.</p>
+          <div data-prefs class="muted">Loading…</div>
+        </div>
+
+        <div class="card wide">
+          <h3>Log</h3>
+          <pre class="log" data-log="0"></pre>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Lint, test and build every branch except main/release (those run release.yml,
+# which includes the same checks) and every pull request.
+name: ci
+
+on:
+  push:
+    branches-ignore: [main, release]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: docker
+    container:
+      image: node:22-bookworm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Lint
+        run: make lint
+      - name: Test
+        run: go test ./...
+      - name: Build (Linux, plus compile check for macOS/Windows)
+        run: |
+          make build
+          ./bin/ferry version
+          GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/ferry
+          GOOS=windows GOARCH=amd64 go build -o /dev/null ./cmd/ferry

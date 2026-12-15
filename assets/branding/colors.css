@@ -1,0 +1,57 @@
+/* Ferry color tokens. Light is the default; dark applies via the OS setting
+   or by setting data-theme="dark" on <html>. Contrast ratios are in BRAND.md. */
+:root {
+  /* Brand constants */
+  --ferry-harbor-teal: #0F766E;
+  --ferry-harbor-teal-light: #2DD4BF;
+  --ferry-buoy-orange: #F97316;
+  --ferry-night-water: #0B1F2A;
+  --ferry-sailcloth: #F5F1E8;
+
+  /* Light theme */
+  --color-bg: #F5F1E8;
+  --color-surface: #FFFFFF;
+  --color-border: #E2DBCB;
+  --color-text: #0B1F2A;
+  --color-text-muted: #4A5D66;
+  --color-primary: #0F766E;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #F97316;        /* fills, badges, focus rings */
+  --color-on-accent: #0B1F2A;
+  --color-accent-text: #C2410C;   /* orange used as text */
+  --color-success: #137333;
+  --color-danger: #B91C1C;
+  --color-pending: var(--color-accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0B1F2A;
+    --color-surface: #12303D;
+    --color-border: #1F4250;
+    --color-text: #F5F1E8;
+    --color-text-muted: #9DB2BA;
+    --color-primary: #2DD4BF;
+    --color-on-primary: #0B1F2A;
+    --color-accent: #FB923C;
+    --color-on-accent: #0B1F2A;
+    --color-accent-text: #FB923C;
+    --color-success: #4ADE80;
+    --color-danger: #F87171;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #0B1F2A;
+  --color-surface: #12303D;
+  --color-border: #1F4250;
+  --color-text: #F5F1E8;
+  --color-text-muted: #9DB2BA;
+  --color-primary: #2DD4BF;
+  --color-on-primary: #0B1F2A;
+  --color-accent: #FB923C;
+  --color-on-accent: #0B1F2A;
+  --color-accent-text: #FB923C;
+  --color-success: #4ADE80;
+  --color-danger: #F87171;
+}
